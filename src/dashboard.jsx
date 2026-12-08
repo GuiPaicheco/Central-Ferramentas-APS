@@ -31,7 +31,7 @@ const blueLogo = logos.find(([name]) => isBrand(name) && /azul|blue/i.test(name)
   ?? logos.find(([name]) => isBrand(name) && !isWhite(name))?.[1]
 const whiteLogo = logos.find(([name]) => isWhite(name))?.[1]
 
-function Brand({ inverse = false }) {
+export function Brand({ inverse = false }) {
   const image = inverse ? whiteLogo : blueLogo
   if (image) return <img src={image} alt="Prefeitura de Betim" className="brand-logo" />
   if (!inverse) return <img src="https://servidor.betim.digital/logo/betim-logo.png" alt="Prefeitura de Betim" className="brand-logo" />

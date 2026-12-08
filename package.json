@@ -12,7 +12,9 @@
     "react-dom": "^19.0.0",
     "lucide-react": "^0.468.0",
     "clsx": "^2.1.1",
-    "tailwind-merge": "^3.0.0"
+    "tailwind-merge": "^3.0.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "exceljs": "4.4.0"
   },
   "devDependencies": {
     "vite": "^6.0.0",

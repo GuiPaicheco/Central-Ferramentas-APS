@@ -18,3 +18,5 @@ Importe o repositório, selecione o preset Vite e configure `home` como branch d
 
 
 Site publicado: https://dapsbetim.vercel.app
+
+[Acessar Planilha - Painel](https://dapsbetim.vercel.app/ferramentas/01/)
