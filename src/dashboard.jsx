@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, Blocks, Building2, Download, Globe, LayoutGrid, Mail, Monitor, Phone, Search, ShieldPlus } from 'lucide-react'
+import { ArrowUpRight, Blocks, Building2, Download, Globe, LayoutGrid, Mail, Phone, Search, Settings, ShieldPlus } from 'lucide-react'
 import { tools } from './tools'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 
@@ -80,7 +80,7 @@ export default function Dashboard() {
           <div className="flex items-center gap-3">
             <Brand />
             <div className="border-l border-slate-200 pl-3 text-xs">
-              <p className="font-bold text-blue-950">Diretoria de Atenção Primária à Saúde</p>
+              <p className="font-bold text-blue-950">Diretoria IV de Atenção Primária à Saúde</p>
               <p className="text-slate-600">Secretaria Municipal de Saúde</p>
             </div>
           </div>
@@ -104,7 +104,11 @@ export default function Dashboard() {
                 <div className="art-dashboard"><div className="art-bars"><i /><i /><i /><i /><i /></div><div className="art-lines"><i /><i /><i /></div></div>
               </div>
               <span className="art-extension"><Blocks size={34} strokeWidth={1.5} /></span>
-              <span className="art-monitor-icon"><Monitor size={43} strokeWidth={1.4} /></span>
+              <div className="art-window">
+                <div className="art-toolbar"><i /><i /><i /></div>
+                <div className="art-window-body"><Blocks size={23} strokeWidth={1.7} /><div className="art-lines"><i /><i /></div></div>
+              </div>
+              <span className="art-gear"><Settings size={68} strokeWidth={1.5} /></span>
             </div>
           </div>
         </section>
@@ -165,7 +169,9 @@ export default function Dashboard() {
         <div className="shell grid gap-7 py-9 sm:grid-cols-2 lg:grid-cols-[1.1fr_0.8fr_1.6fr]">
           <div>
             <Brand inverse />
-            <p className="mt-3 text-sm text-blue-100">Secretaria Municipal de Saúde<br />Diretoria de Atenção Primária à Saúde</p>
+            <p className="mt-3 text-sm text-blue-100">Secretaria Municipal de Saúde<br />Diretoria IV de Atenção Primária à Saúde</p>
+            <h2 className="mt-5 font-bold">Sobre o Site</h2>
+            <p className="mt-2 max-w-xs text-sm leading-relaxed text-blue-100">A Central reúne ferramentas e guias de instalação para apoiar o trabalho das equipes da Atenção Primária à Saúde de Betim.</p>
           </div>
           <div>
             <h2 className="font-bold">Links Úteis</h2>
