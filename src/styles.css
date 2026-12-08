@@ -26,3 +26,32 @@
 }
 
 
+
+@layer components {
+  .brand-logo { @apply h-10 w-24 shrink-0 object-contain sm:h-12 sm:w-28; }
+  .icon-tile { @apply inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg; }
+  .extension { @apply bg-blue-100 text-blue-800; }
+  .application { @apply bg-emerald-50 text-emerald-800; }
+  .website { @apply bg-violet-100 text-violet-800; }
+  .contact { @apply inline-flex items-center gap-2 hover:underline; }
+  .contact svg { @apply shrink-0; }
+  .hero { background: linear-gradient(115deg, #252969, #12565c 62%, #107735); }
+  .hero-art { position: relative; height: 235px; width: min(100%, 375px); margin-inline: auto; isolation: isolate; }
+  .hero-art::before { content: ""; position: absolute; inset: 20px 10px 12px; background: #78d6aa35; border-radius: 44% 21% 39% 29%; transform: rotate(-9deg); z-index: -1; }
+  .art-monitor { position: absolute; inset: 46px 57px 40px 49px; background: #f2f8ff; border: 5px solid #1d3564; border-radius: 14px; box-shadow: 0 14px 35px #09253466; }
+  .art-toolbar { display: flex; align-items: center; gap: 5px; height: 23px; padding-inline: 10px; background: #b7d9f8; border-radius: 8px 8px 0 0; }
+  .art-toolbar i { width: 5px; height: 5px; border-radius: 50%; background: #3f6caa; }
+  .art-dashboard { display: grid; grid-template-columns: 1.4fr 1fr; gap: 14px; padding: 15px; height: calc(100% - 23px); }
+  .art-bars { display: flex; align-items: end; gap: 8%; padding: 10px; background: #e0effa; border-radius: 6px; }
+  .art-bars i { width: 15%; height: 35%; background: #4382bc; border-radius: 3px 3px 0 0; }
+  .art-bars i:nth-child(2n) { height: 62%; background: #55a491; }
+  .art-bars i:nth-child(3) { height: 48%; }
+  .art-bars i:last-child { height: 83%; }
+  .art-lines { display: grid; align-content: center; gap: 10px; }
+  .art-lines i { height: 7px; border-radius: 999px; background: #bbcde9; }
+  .art-lines i:nth-child(2) { width: 72%; }
+  .art-shield, .art-extension, .art-monitor-icon { display: grid; position: absolute; place-items: center; border-radius: 13px; border: 2px solid #a6c6ec; box-shadow: 0 8px 20px #09253455; }
+  .art-shield { left: 4px; top: 12px; width: 69px; height: 76px; color: #f0f8ff; background: #29588c; }
+  .art-extension { right: 10px; top: 23px; width: 74px; height: 64px; color: #1f6c5f; background: #e9faf5; }
+  .art-monitor-icon { right: 15px; bottom: 8px; width: 75px; height: 72px; color: #25467a; background: #d3e8ff; }
+}
