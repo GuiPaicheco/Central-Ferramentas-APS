@@ -62,6 +62,7 @@ function Territory({ locations, unit, team, setUnit, setTeam }) {
 export default function RiskTool() {
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [error, setError] = useState('')
   const [columnOrder, setColumnOrder] = useState(defaultColumns)
   const [sort, setSort] = useState({ key: 'name', direction: 1 })
@@ -156,7 +157,7 @@ export default function RiskTool() {
   }
 
   return <>
-    <header className="border-b border-slate-200 bg-white">
+    <header className="risk-topbar border-b border-slate-200 bg-white">
       <div className="shell flex flex-wrap items-center justify-between gap-4 py-3">
         <div className="flex items-center gap-3"><Brand /><div className="border-l border-slate-200 pl-3 text-xs">
           <p className="font-bold text-blue-950">Diretoria IV de Atenção Primária à Saúde</p>
@@ -166,15 +167,15 @@ export default function RiskTool() {
       </div>
     </header>
     <main className="risk-tool">
-      <section className="hero text-white">
-        <div className="shell py-10 sm:py-14">
+      <section className="hero risk-hero text-white">
+        <div className="shell">
           <p className="text-sm font-semibold text-blue-100">Sistemas Internos · Perfil de risco por UBS</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-5xl">Planilha - Painel</h1>
-          <p className="mt-3 max-w-2xl text-blue-100">Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada paciente em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.</p>
+          <h1 className="risk-title font-bold tracking-tight">Planilha - Painel</h1>
+          <p className="risk-intro max-w-2xl text-blue-100">Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada paciente em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.</p>
         </div>
       </section>
-      <div className="shell risk-stack py-7">
-        <section className="risk-panel" aria-labelledby="import-title">
+      <div className="shell risk-stack">
+        <section className="risk-panel risk-import-panel" aria-labelledby="import-title">
           <div className="risk-heading">
             <div><h2 id="import-title"><Upload size={20} /> Importar planilhas</h2>
               <p className="risk-muted">Selecione a fonte de cada arquivo. Formatos aceitos: XLSX, XLS, CSV, TSV e ODS.</p></div>
@@ -197,7 +198,7 @@ export default function RiskTool() {
         </section>
         {error && <p role="alert" className="risk-error">{error}</p>}
         {busy && <p role="status" className="risk-muted">Processando planilha…</p>}
-        <section className="risk-panel" aria-labelledby="table-title">
+        <section className="risk-panel risk-preview" aria-labelledby="table-title">
           <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
             <p className="risk-muted">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}.</p>
           </div>{locations.length > 0 && <Territory locations={locations} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
@@ -232,29 +233,36 @@ export default function RiskTool() {
             </details>
           </>}
         </section>
-        {files.length > 0 && <section className="risk-panel" aria-labelledby="settings-title">
+        {files.length > 0 && <section className="risk-panel risk-settings" aria-labelledby="settings-title">
           <div className="risk-heading">
-            <h2 id="settings-title">Configurar planilha final</h2>
+            <h2 id="settings-title">
+              <button type="button" aria-expanded={settingsOpen} aria-controls="risk-settings-body"
+                onClick={() => setSettingsOpen(open => !open)}>
+                {settingsOpen ? <ArrowUp size={16} /> : <ArrowDown size={16} />} Configurar planilha final
+              </button>
+            </h2>
             <button className="risk-button risk-primary" onClick={exportFile} disabled={!sorted.length || busy}><Download size={17} /> Exportar Excel</button>
           </div>
-          <dl className="risk-meta">
-            <div><dt>UBS</dt><dd>{scope.unit}</dd></div><div><dt>Equipe</dt><dd>{scope.team}</dd></div>
-            <div><dt>Última exportação</dt><dd>{exported || 'Aguardando exportação'}</dd></div>
-          </dl>
-          <div className="risk-column-settings">
-            <p className="risk-muted">Arraste para reordenar, use as setas para mover ou a lixeira para ocultar.</p>
-            <button type="button" className="risk-button" onClick={() => { setColumnOrder(defaultColumns); setSort({ key: 'name', direction: 1 }); setPage(0) }}>
-              <RotateCcw size={15} /> Restaurar padrão
-            </button>
-            <ul className="risk-chips">
-              {visible.map((key, index) => <li key={key} draggable onDragStart={event => event.dataTransfer.setData('text/plain', key)}
-                onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveColumn(event.dataTransfer.getData('text/plain'), key) }}>
-                <GripVertical size={15} aria-hidden="true" /><span>{columns[key]}</span>
-                <button disabled={!index} aria-label={'Mover ' + columns[key] + ' para a esquerda'} onClick={() => moveColumn(key, visible[index - 1])}><ArrowUp size={14} /></button>
-                <button disabled={index === visible.length - 1} aria-label={'Mover ' + columns[key] + ' para a direita'} onClick={() => moveColumn(key, visible[index + 1])}><ArrowDown size={14} /></button>
-                <button disabled={visible.length === 1} aria-label={'Ocultar ' + columns[key]} onClick={() => hideColumn(key)}><Trash2 size={14} /></button>
-              </li>)}
-            </ul>
+          <div id="risk-settings-body" className="risk-settings-body" hidden={!settingsOpen} tabIndex={settingsOpen ? 0 : undefined}>
+            <dl className="risk-meta">
+              <div><dt>UBS</dt><dd>{scope.unit}</dd></div><div><dt>Equipe</dt><dd>{scope.team}</dd></div>
+              <div><dt>Última exportação</dt><dd>{exported || 'Aguardando exportação'}</dd></div>
+            </dl>
+            <div className="risk-column-settings">
+              <p className="risk-muted">Arraste para reordenar, use as setas para mover ou a lixeira para ocultar.</p>
+              <button type="button" className="risk-button" onClick={() => { setColumnOrder(defaultColumns); setSort({ key: 'name', direction: 1 }); setPage(0) }}>
+                <RotateCcw size={15} /> Restaurar padrão
+              </button>
+              <ul className="risk-chips">
+                {visible.map((key, index) => <li key={key} draggable onDragStart={event => event.dataTransfer.setData('text/plain', key)}
+                  onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveColumn(event.dataTransfer.getData('text/plain'), key) }}>
+                  <GripVertical size={15} aria-hidden="true" /><span>{columns[key]}</span>
+                  <button disabled={!index} aria-label={'Mover ' + columns[key] + ' para a esquerda'} onClick={() => moveColumn(key, visible[index - 1])}><ArrowUp size={14} /></button>
+                  <button disabled={index === visible.length - 1} aria-label={'Mover ' + columns[key] + ' para a direita'} onClick={() => moveColumn(key, visible[index + 1])}><ArrowDown size={14} /></button>
+                  <button disabled={visible.length === 1} aria-label={'Ocultar ' + columns[key]} onClick={() => hideColumn(key)}><Trash2 size={14} /></button>
+                </li>)}
+              </ul>
+            </div>
           </div>
         </section>}
       </div>
