@@ -159,7 +159,7 @@ export default function RiskTool() {
   return <>
     <header className="risk-topbar border-b border-slate-200 bg-white">
       <div className="shell flex flex-wrap items-center justify-between gap-4 py-3">
-        <div className="flex items-center gap-3"><Brand /><div className="border-l border-slate-200 pl-3 text-xs">
+        <div className="flex min-w-0 items-center gap-3"><Brand /><div className="border-l border-slate-200 pl-3 text-xs">
           <p className="font-bold text-blue-950">Diretoria IV de Atenção Primária à Saúde</p>
           <p className="text-slate-600">Secretaria Municipal de Saúde</p>
         </div></div>
@@ -202,16 +202,26 @@ export default function RiskTool() {
           <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
             <p className="risk-muted">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}.</p>
           </div>{locations.length > 0 && <Territory locations={locations} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
+          {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
+            <label>Ordenar por<select value={sortKey} onChange={event => { setSort({ ...sort, key: event.target.value }); setPage(0) }}>
+              {visible.map(key => <option key={key} value={key}>{columns[key]}</option>)}
+            </select></label>
+            <label>Ordem<select value={sort.direction} onChange={event => { setSort({ key: sortKey, direction: Number(event.target.value) }); setPage(0) }}>
+              <option value={1}>Crescente</option><option value={-1}>Decrescente</option>
+            </select></label>
+          </div>}
           <div className="risk-table" tabIndex="0" role="region" aria-label="Prévia da planilha">
-            <table><thead><tr>{visible.map(key => {
+            <table role="table"><thead role="rowgroup"><tr role="row">{visible.map(key => {
               const SortIcon = sortKey !== key ? ArrowUpDown : sort.direction === 1 ? ArrowUp : ArrowDown
-              return <th key={key} scope="col" aria-sort={sortKey === key ? (sort.direction === 1 ? 'ascending' : 'descending') : undefined}>
-                <button onClick={() => { setSort({ key, direction: sortKey === key ? -sort.direction : 1 }); setPage(0) }}>{columns[key]} <SortIcon size={14} /></button>
+              return <th role="columnheader" key={key} scope="col" aria-sort={sortKey === key ? (sort.direction === 1 ? 'ascending' : 'descending') : undefined}>
+                <button onClick={() => { setSort({ key, direction: sortKey === key ? -sort.direction : 1 }); setPage(0) }}><span>{columns[key]}</span> <SortIcon size={14} /></button><span className="risk-mobile-heading">{columns[key]}</span>
               </th>
             })}</tr></thead>
-            <tbody>{sorted.length ? sorted.slice(current * pageSize, (current + 1) * pageSize).map((row, index) =>
-              <tr key={index}>{visible.map(key => <td key={key} data-yes={row[key] === true || undefined}>{display(row, key) || '—'}</td>)}</tr>
-            ) : <tr><td colSpan={visible.length}>{files.length ? 'Nenhum registro no recorte selecionado.' : 'Importe uma planilha para preencher a prévia.'}</td></tr>}</tbody></table>
+            <tbody role="rowgroup">{sorted.length ? sorted.slice(current * pageSize, (current + 1) * pageSize).map((row, index) =>
+              <tr role="row" key={index}>{visible.map(key => <td role="cell" key={key} data-yes={row[key] === true || undefined}>
+                <span className="risk-cell-label" aria-hidden="true">{columns[key]}</span><span>{display(row, key) || '—'}</span>
+              </td>)}</tr>
+            ) : <tr role="row" className="risk-empty-row"><td role="cell" colSpan={visible.length}>{files.length ? 'Nenhum registro no recorte selecionado.' : 'Importe uma planilha para preencher a prévia.'}</td></tr>}</tbody></table>
           </div>
           {pages > 1 && <div className="risk-actions">
             <button className="risk-button" disabled={!current} onClick={() => setPage(current - 1)}>Anterior</button>
