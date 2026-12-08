@@ -183,6 +183,7 @@ export default function Dashboard() {
             <h2 className="font-bold">Suporte Técnico</h2>
             <ul className="mt-3 grid gap-2 text-sm text-blue-100">
               <li><a className="contact" href="tel:+553135123371"><Phone size={15} aria-hidden="true" />3512-3371</a></li>
+              <li className="contact"><Phone size={15} aria-hidden="true" />3215-xxxx</li>
               {emails.map((email) => <li key={email}><a className="contact" href={`mailto:${email}`}><Mail size={15} aria-hidden="true" /><span className="break-all">{email}</span></a></li>)}
             </ul>
           </div>
