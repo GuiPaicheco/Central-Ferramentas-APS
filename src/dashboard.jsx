@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import { ArrowUpRight, Blocks, Building2, Download, Globe, LayoutGrid, Mail, Phone, Search, Settings, ShieldPlus } from 'lucide-react'
-import { tools } from './tools'
+import { ArrowUpRight, Blocks, Building2, Download, Globe, LayoutGrid, Monitor, Mail, Phone, Search, Settings, ShieldPlus } from 'lucide-react'
+import { INTERNAL_SYSTEM, EXTERNAL_SYSTEM, tools } from './tools'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 
 const categories = {
   'Extensão do Chrome': { icon: Blocks, color: 'extension', label: 'Extensões do Chrome', action: 'Instalar extensão' },
   'Aplicativo': { icon: Download, color: 'application', label: 'Aplicativos', action: 'Baixar aplicativo' },
-  'Sistema web': { icon: Globe, color: 'website', label: 'Sistemas web', action: 'Acessar sistema' },
+  [INTERNAL_SYSTEM]: { icon: Monitor, color: 'website', label: INTERNAL_SYSTEM, action: 'Abrir na Central' },
+  [EXTERNAL_SYSTEM]: { icon: Globe, color: 'external-system', label: EXTERNAL_SYSTEM, action: 'Abrir site externo' },
 }
 
 const emails = ['guilherme.paicheco@betim.mg.gov.br', 'valeriapf@betim.mg.gov.br', 'sms.daps.sistemasaps@betim.mg.gov.br']
@@ -39,6 +40,7 @@ function Brand({ inverse = false }) {
 
 function ToolCard({ tool }) {
   const { icon: Icon, color, action } = categories[tool.category]
+  const external = tool.category === EXTERNAL_SYSTEM
   return (
     <Card className="flex flex-col rounded-xl transition hover:border-blue-300 hover:shadow-md">
       <CardHeader className="p-4 pb-2">
@@ -49,8 +51,8 @@ function ToolCard({ tool }) {
       </CardHeader>
       <CardContent className="mt-auto px-4 pb-4 pt-2">
         {tool.url ? (
-          <a className="inline-flex items-center gap-1 text-sm font-semibold text-blue-800" href={tool.url}>
-            {action}<ArrowUpRight size={14} aria-hidden="true" />
+          <a className="inline-flex items-center gap-1 text-sm font-semibold text-blue-800" href={tool.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
+            {action}<ArrowUpRight size={14} aria-hidden="true" />{external && <span className="sr-only"> (abre em nova aba)</span>}
           </a>
         ) : <span className="text-xs text-slate-500">Exemplo · sem link</span>}
       </CardContent>
@@ -94,7 +96,7 @@ export default function Dashboard() {
           <div className="shell grid items-center gap-8 py-12 md:grid-cols-[1.1fr_0.9fr] md:py-16">
             <div>
               <h1 id="titulo" className="max-w-lg text-4xl font-bold leading-tight tracking-tight md:text-5xl">Central de Ferramentas da APS</h1>
-              <p className="mt-4 max-w-md text-blue-100">Extensões do Chrome, aplicativos e sistemas web para as equipes da Atenção Primária à Saúde de Betim.</p>
+              <p className="mt-4 max-w-md text-blue-100">Extensões do Chrome, aplicativos e sistemas internos e externos para as equipes da Atenção Primária à Saúde de Betim.</p>
               <a href="#guia" className="mt-6 inline-flex rounded-lg bg-white px-4 py-3 text-sm font-bold text-blue-950 hover:bg-blue-50">Ver guia de instalação</a>
             </div>
             <div className="hero-art hidden md:block" aria-hidden="true">
@@ -113,7 +115,7 @@ export default function Dashboard() {
           </div>
         </section>
         <div className="border-b border-slate-100 bg-white">
-          <div className="shell grid grid-cols-2 gap-3 py-5 lg:grid-cols-4">
+          <div className="shell grid grid-cols-2 gap-3 py-5 sm:grid-cols-3 lg:grid-cols-5">
             {stats.map(([Icon, color, label, count]) => (
               <div key={label} className="flex items-center gap-3 rounded-lg bg-slate-50 p-3">
                 <span className={`icon-tile ${color}`}><Icon size={19} aria-hidden="true" /></span>

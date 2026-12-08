@@ -33,6 +33,7 @@
   .extension { @apply bg-blue-100 text-blue-800; }
   .application { @apply bg-emerald-50 text-emerald-800; }
   .website { @apply bg-violet-100 text-violet-800; }
+  .external-system { @apply bg-sky-100 text-sky-800; }
   .contact { @apply inline-flex items-center gap-2 hover:underline; }
   .contact svg { @apply shrink-0; }
   .hero { background: linear-gradient(115deg, #072A7E, #12565c 62%, #107735); }
