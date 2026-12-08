@@ -172,3 +172,11 @@ export const localDate = date => new Intl.DateTimeFormat('sv-SE', { timeZone: 'A
 export const dateLabel = date => date ? date.split('-').reverse().join('/') : ''
 export const display = (row, key) => typeof row[key] === 'boolean' ? (row[key] ? 'Sim' : '') :
   (key === 'birth' ? dateLabel(row[key]) : key === 'age' ? String(row.age ?? '') : row[key]) || ''
+
+export function filterPatients(rows, { unit, team, conditions, available }) {
+  const active = conditions.filter(key => available.includes(key))
+  return rows.filter(row =>
+    ((!unit && !team) || row.locations.some(location =>
+      (!unit || location.unit === unit) && (!team || location.team === team))) &&
+    active.every(key => row[key] === true))
+}

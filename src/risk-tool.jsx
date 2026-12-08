@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, GripVertical, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Brand } from './dashboard'
-import { sources, metrics, columns, findHeader, readRecords, consolidate, countMetrics, localDate, display } from './risk-data'
+import { sources, metrics, columns, findHeader, readRecords, consolidate, countMetrics, filterPatients, localDate, display } from './risk-data'
 import './styles.css'
 import './risk.css'
 
@@ -68,6 +68,7 @@ export default function RiskTool() {
   const [sort, setSort] = useState({ key: 'name', direction: 1 })
   const [unit, setUnit] = useState('')
   const [team, setTeam] = useState('')
+  const [conditions, setConditions] = useState([])
   const [page, setPage] = useState(0)
   const [exported, setExported] = useState(null)
   const today = localDate(new Date())
@@ -83,8 +84,10 @@ export default function RiskTool() {
   const visible = selected.length ? selected : available
   const sortKey = visible.includes(sort.key) ? sort.key : visible[0]
   const locations = useMemo(() => rows.flatMap(row => row.locations), [rows])
-  const filtered = useMemo(() => rows.filter(row => (!unit && !team) || row.locations.some(location =>
-    (!unit || location.unit === unit) && (!team || location.team === team))), [rows, unit, team])
+  const conditionOptions = available.filter(key => key !== 'gdi' && Object.hasOwn(metrics, key))
+  const activeConditions = conditions.filter(key => conditionOptions.includes(key))
+  const filtered = useMemo(() => filterPatients(rows, { unit, team, conditions, available }),
+    [rows, unit, team, conditions, available])
   const sorted = useMemo(() => [...filtered].sort((a, b) => {
     const left = sortKey === 'birth' ? a.birth : display(a, sortKey)
     const right = sortKey === 'birth' ? b.birth : display(b, sortKey)
@@ -121,7 +124,10 @@ export default function RiskTool() {
   }
 
   function removeFile(id) {
-    setFiles(previous => previous.filter(file => file.id !== id))
+    const remaining = files.filter(file => file.id !== id)
+    setFiles(remaining)
+    setConditions(previous => previous.filter(key => remaining.some(file =>
+      key === 'homeCare' ? file.hasHomeCare : file.source === key)))
     setPage(0)
     setUnit('')
     setTeam('')
@@ -200,8 +206,21 @@ export default function RiskTool() {
         {busy && <p role="status" className="risk-muted">Processando planilha…</p>}
         <section className="risk-panel risk-preview" aria-labelledby="table-title">
           <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
-            <p className="risk-muted">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}.</p>
+            <p className="risk-muted" aria-live="polite">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}.</p>
           </div>{locations.length > 0 && <Territory locations={locations} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
+          {conditionOptions.length > 0 && <fieldset className="risk-condition-filter">
+            <legend>Filtrar por condição ou grupo</legend>
+            <p className="risk-muted">Ao marcar mais de uma opção, serão exibidos os pacientes que atendem a todas.</p>
+            <div className="risk-condition-options">
+              {conditionOptions.map(key => <button key={key} type="button" className="risk-button"
+                aria-pressed={activeConditions.includes(key)} onClick={() => {
+                  setConditions(previous => previous.includes(key) ? previous.filter(item => item !== key) : [...previous, key])
+                  setPage(0)
+                }}>{key === 'diabetes' ? 'Diabetes' : metrics[key]}</button>)}
+              {activeConditions.length > 0 && <button type="button" className="risk-button"
+                onClick={() => { setConditions([]); setPage(0) }}>Limpar condições</button>}
+            </div>
+          </fieldset>}
           {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
             <label>Ordenar por<select value={sortKey} onChange={event => { setSort({ ...sort, key: event.target.value }); setPage(0) }}>
               {visible.map(key => <option key={key} value={key}>{columns[key]}</option>)}
