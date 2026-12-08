@@ -54,7 +54,7 @@ function ToolCard({ tool }) {
           <a className="inline-flex items-center gap-1 text-sm font-semibold text-blue-800" href={tool.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
             {action}<ArrowUpRight size={14} aria-hidden="true" />{external && <span className="sr-only"> (abre em nova aba)</span>}
           </a>
-        ) : <span className="text-xs text-slate-500">Exemplo · sem link</span>}
+        ) : <span className="text-sm text-slate-600">Link de acesso: <a className="font-semibold text-blue-800 underline" href="#">link</a></span>}
       </CardContent>
     </Card>
   )
