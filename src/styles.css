@@ -1,0 +1,28 @@
+@import "tailwindcss";
+
+@theme {
+  --color-blue-950: #292b70;
+  --color-blue-800: #333783;
+  --color-blue-600: #45499c;
+  --color-blue-300: #a1a9db;
+  --color-emerald-800: #11652c;
+  --color-emerald-50: #eef8ef;
+}
+
+@layer base {
+  body { @apply m-0 bg-slate-50 font-sans text-slate-900 antialiased; }
+  #root { @apply flex min-h-screen flex-col; }
+  :focus-visible { @apply outline-2 outline-offset-2 outline-blue-600; }
+}
+
+@layer components {
+  .shell { @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10; }
+  .hero {
+    background-color: #102b53;
+    background-image: radial-gradient(ellipse at 100% 0%, #12723a 0%, transparent 67%), linear-gradient(125deg, #292b70, #242653);
+  }
+  .filter { @apply min-h-11 cursor-pointer rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:border-blue-400; }
+  .filter[aria-pressed="true"] { @apply border-blue-950 bg-blue-950 text-white; }
+}
+
+
