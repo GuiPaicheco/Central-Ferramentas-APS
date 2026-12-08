@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, GripVertical, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Brand } from './dashboard'
-import { sources, metrics, columns, mappingLabels, findHeader, suggestMapping, readRecords, consolidate, countMetrics, localDate, display, normalize } from './risk-data'
+import { sources, metrics, columns, findHeader, readRecords, consolidate, countMetrics, localDate, display } from './risk-data'
 import './styles.css'
 import './risk.css'
 
@@ -13,16 +13,7 @@ const dateTime = new Intl.DateTimeFormat('pt-BR', {
 })
 const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
 
-function getDraft(workbook, sheet, reader, file, source, headerOverride) {
-  const rows = reader.utils.sheet_to_json(workbook.Sheets[sheet], { header: 1, defval: '', blankrows: true })
-  const header = headerOverride ?? findHeader(rows)
-  return {
-    workbook, sheet, reader, file, source, rows, header,
-    mapping: suggestMapping(rows[header] ?? []), unit: '', team: '',
-  }
-}
-
-async function loadDraft(file, source) {
+async function loadImport(file, source) {
   const reader = await import('xlsx')
   const bytes = new Uint8Array(await file.arrayBuffer())
   const isText = /\.(csv|tsv)$/i.test(file.name)
@@ -35,48 +26,24 @@ async function loadDraft(file, source) {
     }
   }
   const workbook = reader.read(data, { type: isText ? 'string' : 'array', raw: true, cellDates: true })
-  const sheet = workbook.SheetNames[0]
-  if (!sheet) throw new Error('O arquivo não contém abas legíveis.')
-  return getDraft(workbook, sheet, reader, file, source)
-}
-
-function ImportForm({ draft, setDraft, onImport }) {
-  const { mapping, sheet, header, rows, source } = draft
-  const headers = rows[header] ?? []
-  const mappedIdentity = ['name', 'cpf', 'cns'].some(key => mapping[key] >= 0)
-  const keys = Object.keys(mapping).filter(key => key !== 'pregnant' || source === 'pregnancy')
-  return (
-    <form className="risk-panel risk-map" onSubmit={event => { event.preventDefault(); onImport() }}>
-      <h3>Conferir campos de {sources[source]}</h3>
-      <p className="risk-muted">{draft.file.name}</p>
-      <div className="risk-fields">
-        <label>Aba<select value={sheet} onChange={event => setDraft(getDraft(draft.workbook, event.target.value, draft.reader, draft.file, source))}>
-          {draft.workbook.SheetNames.map(name => <option key={name}>{name}</option>)}
-        </select></label>
-        <label>Linha do cabeçalho<input type="number" min="1" max={rows.length || 1} value={header + 1}
-          onChange={event => {
-            const index = event.target.valueAsNumber - 1
-            if (Number.isInteger(index) && index >= 0 && index < rows.length) {
-              setDraft({ ...draft, header: index, mapping: suggestMapping(rows[index]) })
-            }
-          }} /></label>
-      </div>
-      <div className="risk-fields">
-        {keys.map(key => <label key={key}>{mappingLabels[key]}<select value={mapping[key]} onChange={event =>
-          setDraft({ ...draft, mapping: { ...mapping, [key]: Number(event.target.value) } })}>
-          <option value={-1}>Sem coluna</option>
-          {headers.map((label, index) => <option key={index} value={index}>{index + 1} · {String(label ?? '').trim() || 'Sem título'}</option>)}
-        </select></label>)}
-        {['unit', 'team'].map(key => <label key={key}>{columns[key]} para linhas sem esse campo<input value={draft[key]} onChange={event =>
-          setDraft({ ...draft, [key]: event.target.value })} /></label>)}
-      </div>
-      <p className="risk-muted">Mapeie CPF ou CNS para cruzar as fontes. Para identificar mulheres de 25 a 64 anos, mapeie nascimento ou idade.</p>
-      <div className="risk-actions">
-        <button type="button" className="risk-button" onClick={() => setDraft(null)}>Cancelar</button>
-        <button className="risk-button risk-primary" disabled={!mappedIdentity}>Confirmar importação</button>
-      </div>
-    </form>
-  )
+  const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904)
+  let best = null
+  for (const sheet of workbook.SheetNames) {
+    const rows = reader.utils.sheet_to_json(workbook.Sheets[sheet], { header: 1, defval: '', blankrows: true })
+    const header = findHeader(rows)
+    if (!header) continue
+    const records = readRecords(rows, { ...header, date1904 }, source)
+    const candidate = { ...header, records }
+    if (!best || Number(records.length > 0) > Number(best.records.length > 0) ||
+        (Boolean(records.length) === Boolean(best.records.length) && header.score > best.score)) best = candidate
+  }
+  if (!best) throw new Error('Não encontrei colunas de nome, CPF ou CNS no arquivo.')
+  const { mapping, records } = best
+  return {
+    id: crypto.randomUUID(), source, name: file.name, records,
+    hasHomeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => mapping[key] >= 0),
+    hasPregnancy: mapping.pregnant >= 0,
+  }
 }
 
 function Territory({ locations, unit, team, setUnit, setTeam }) {
@@ -94,10 +61,10 @@ function Territory({ locations, unit, team, setUnit, setTeam }) {
 
 export default function RiskTool() {
   const [files, setFiles] = useState([])
-  const [draft, setDraft] = useState(null)
   const [busy, setBusy] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
   const [error, setError] = useState('')
-  const [visible, setVisible] = useState(defaultColumns)
+  const [columnOrder, setColumnOrder] = useState(defaultColumns)
   const [sort, setSort] = useState({ key: 'name', direction: 1 })
   const [unit, setUnit] = useState('')
   const [team, setTeam] = useState('')
@@ -105,15 +72,25 @@ export default function RiskTool() {
   const [exported, setExported] = useState(null)
   const today = localDate(new Date())
   const rows = useMemo(() => consolidate(files, today), [files, today])
+  const available = useMemo(() => defaultColumns.filter(key => {
+    if (!files.length) return ['name', 'cpf', 'birth', 'age'].includes(key)
+    if (Object.hasOwn(metrics, key)) return key === 'homeCare'
+      ? files.some(file => file.hasHomeCare)
+      : files.some(file => file.source === key)
+    return rows.some(row => key === 'age' ? row.age !== null : Boolean(row[key]))
+  }), [files, rows])
+  const selected = columnOrder.filter(key => available.includes(key))
+  const visible = selected.length ? selected : available
+  const sortKey = visible.includes(sort.key) ? sort.key : visible[0]
   const locations = useMemo(() => rows.flatMap(row => row.locations), [rows])
   const filtered = useMemo(() => rows.filter(row => (!unit && !team) || row.locations.some(location =>
     (!unit || location.unit === unit) && (!team || location.team === team))), [rows, unit, team])
   const sorted = useMemo(() => [...filtered].sort((a, b) => {
-    const left = sort.key === 'birth' ? a.birth : display(a, sort.key)
-    const right = sort.key === 'birth' ? b.birth : display(b, sort.key)
+    const left = sortKey === 'birth' ? a.birth : display(a, sortKey)
+    const right = sortKey === 'birth' ? b.birth : display(b, sortKey)
     if (!left || !right) return Number(!left) - Number(!right)
     return sort.direction * collator.compare(left, right)
-  }), [filtered, sort])
+  }), [filtered, sortKey, sort.direction])
   const counts = useMemo(() => countMetrics(filtered, files), [filtered, files])
   const review = filtered.filter(row => row.review).length
   const unknownAge = filtered.filter(row => row.womenUnknownAge).length
@@ -130,28 +107,17 @@ export default function RiskTool() {
     setBusy(true)
     setError('')
     try {
-      setDraft(await loadDraft(file, source))
-    } catch {
-      setError('Não foi possível abrir o arquivo. Verifique o formato e se ele está protegido por senha.')
+      const imported = await loadImport(file, source)
+      setFiles(previous => [...previous, imported])
+      setPage(0)
+    } catch (err) {
+      const reason = err.message === 'Não encontrei colunas de nome, CPF ou CNS no arquivo.'
+        ? err.message
+        : 'Não foi possível abrir a planilha. Confira o formato e se o arquivo está protegido.'
+      setError(file.name + ' · ' + reason)
     } finally {
       setBusy(false)
     }
-  }
-
-  function importFile() {
-    const records = readRecords(draft.rows, draft, draft.source)
-    if (!records.length && draft.rows.slice(draft.header + 1).some(row => row.some(value => String(value).trim()))) {
-      setError('Nenhum registro identificado. Confira o cabeçalho e as colunas de nome, CPF ou CNS.')
-      return
-    }
-    setFiles(previous => [...previous, {
-      id: crypto.randomUUID(), source: draft.source, name: draft.file.name, records,
-      hasHomeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => draft.mapping[key] >= 0),
-      hasPregnancy: draft.mapping.pregnant >= 0,
-    }])
-    setPage(0)
-    setDraft(null)
-    setError('')
   }
 
   function removeFile(id) {
@@ -163,15 +129,16 @@ export default function RiskTool() {
 
   function moveColumn(from, to) {
     if (!visible.includes(from) || !visible.includes(to) || from === to) return
-    const next = visible.filter(key => key !== from)
-    next.splice(visible.indexOf(to), 0, from)
-    setVisible(next)
+    const order = selected.length ? columnOrder : defaultColumns
+    const next = order.filter(key => key !== from)
+    next.splice(order.indexOf(to), 0, from)
+    setColumnOrder(next)
   }
 
   function hideColumn(key) {
-    const next = visible.filter(column => column !== key)
-    setVisible(next)
-    if (sort.key === key) setSort({ key: next[0], direction: 1 })
+    const order = selected.length ? columnOrder : defaultColumns
+    setColumnOrder(order.filter(column => column !== key))
+    if (sortKey === key) setSort({ key: visible.find(column => column !== key), direction: 1 })
   }
 
   async function exportFile() {
@@ -190,9 +157,9 @@ export default function RiskTool() {
   }
 
   return <>
-    <header className="border-b border-slate-200 bg-white">
+    <header className="risk-topbar border-b border-slate-200 bg-white">
       <div className="shell flex flex-wrap items-center justify-between gap-4 py-3">
-        <div className="flex items-center gap-3"><Brand /><div className="border-l border-slate-200 pl-3 text-xs">
+        <div className="flex min-w-0 items-center gap-3"><Brand /><div className="border-l border-slate-200 pl-3 text-xs">
           <p className="font-bold text-blue-950">Diretoria IV de Atenção Primária à Saúde</p>
           <p className="text-slate-600">Secretaria Municipal de Saúde</p>
         </div></div>
@@ -200,15 +167,15 @@ export default function RiskTool() {
       </div>
     </header>
     <main className="risk-tool">
-      <section className="hero text-white">
-        <div className="shell py-10 sm:py-14">
+      <section className="hero risk-hero text-white">
+        <div className="shell">
           <p className="text-sm font-semibold text-blue-100">Sistemas Internos · Perfil de risco por UBS</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-5xl">Planilha - Painel</h1>
-          <p className="mt-3 max-w-2xl text-blue-100">Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada paciente em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.</p>
+          <h1 className="risk-title font-bold tracking-tight">Planilha - Painel</h1>
+          <p className="risk-intro max-w-2xl text-blue-100">Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada paciente em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.</p>
         </div>
       </section>
-      <div className="shell risk-stack py-7">
-        <section className="risk-panel" aria-labelledby="import-title">
+      <div className="shell risk-stack">
+        <section className="risk-panel risk-import-panel" aria-labelledby="import-title">
           <div className="risk-heading">
             <div><h2 id="import-title"><Upload size={20} /> Importar planilhas</h2>
               <p className="risk-muted">Selecione a fonte de cada arquivo. Formatos aceitos: XLSX, XLS, CSV, TSV e ODS.</p></div>
@@ -218,7 +185,7 @@ export default function RiskTool() {
             {Object.entries(sources).map(([key, label]) => <div key={key} className="risk-import">
               <label className="risk-file-pick">
                 <FileSpreadsheet size={17} aria-hidden="true" /><span>{label}</span>
-                <input type="file" className="sr-only" disabled={busy || !!draft} accept=".xlsx,.xls,.csv,.tsv,.ods" aria-label={'Importar ' + label}
+                <input type="file" className="sr-only" disabled={busy} accept=".xlsx,.xls,.csv,.tsv,.ods" aria-label={'Importar ' + label}
                   onChange={event => { const file = event.target.files[0]; event.target.value = ''; if (file) open(file, key) }} />
               </label>
               {files.filter(file => file.source === key).map(file => <div key={file.id} className="risk-file">
@@ -229,63 +196,85 @@ export default function RiskTool() {
           </div>
           <p className="risk-local"><ShieldCheck size={16} /> Os arquivos são processados nesta aba. Atualizar ou fechar a página limpa os dados importados.</p>
         </section>
-        {draft && <ImportForm draft={draft} setDraft={setDraft} onImport={importFile} />}
         {error && <p role="alert" className="risk-error">{error}</p>}
         {busy && <p role="status" className="risk-muted">Processando planilha…</p>}
-        <section aria-labelledby="summary-title">
-          <div className="risk-heading"><div><h2 id="summary-title">Indicadores do recorte</h2>
-            <p className="risk-muted">Contagens por paciente identificado. Os grupos podem se sobrepor. “—” indica fonte ou campo ainda indisponível.</p></div>
-            <Territory locations={locations} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />
-          </div>
-          <div className="risk-metrics" aria-live="polite">
-            {Object.entries(metrics).map(([key, label]) => <div key={key} className="risk-panel risk-metric">
-              <strong>{counts[key] === null ? '—' : number.format(counts[key])}</strong><span>{label}</span>
-              {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{activePregnancy} com gestação ativa indicada</small>}
-              {key === 'women' && unknownAge > 0 && <small>{unknownAge} registro(s) sem idade identificada</small>}
-            </div>)}
-          </div>
-        </section>
-        <section className="risk-panel" aria-labelledby="table-title">
-          <div className="risk-heading"><div><h2 id="table-title">Planilha consolidada</h2>
+        <section className="risk-panel risk-preview" aria-labelledby="table-title">
+          <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
             <p className="risk-muted">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}.</p>
-          </div><button className="risk-button risk-primary" onClick={exportFile} disabled={!sorted.length || busy}><Download size={17} /> Exportar Excel</button></div>
-          <dl className="risk-meta">
-            <div><dt>UBS</dt><dd>{scope.unit}</dd></div><div><dt>Equipe</dt><dd>{scope.team}</dd></div>
-            <div><dt>Última exportação</dt><dd>{exported || 'Aguardando exportação'}</dd></div>
-          </dl>
-          <details className="risk-column-settings">
-            <summary>Configurar colunas</summary>
-            <p className="risk-muted">Arraste para reordenar, use as setas para mover ou a lixeira para ocultar.</p>
-            <button type="button" className="risk-button" onClick={() => { setVisible(defaultColumns); setSort({ key: 'name', direction: 1 }); setPage(0) }}>
-              <RotateCcw size={15} /> Restaurar padrão
-            </button>
-            <ul className="risk-chips">
-              {visible.map((key, index) => <li key={key} draggable onDragStart={event => event.dataTransfer.setData('text/plain', key)}
-                onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveColumn(event.dataTransfer.getData('text/plain'), key) }}>
-                <GripVertical size={15} aria-hidden="true" /><span>{columns[key]}</span>
-                <button disabled={!index} aria-label={'Mover ' + columns[key] + ' para a esquerda'} onClick={() => moveColumn(key, visible[index - 1])}><ArrowUp size={14} /></button>
-                <button disabled={index === visible.length - 1} aria-label={'Mover ' + columns[key] + ' para a direita'} onClick={() => moveColumn(key, visible[index + 1])}><ArrowDown size={14} /></button>
-                <button disabled={visible.length === 1} aria-label={'Ocultar ' + columns[key]} onClick={() => hideColumn(key)}><Trash2 size={14} /></button>
-              </li>)}
-            </ul>
-          </details>
+          </div>{locations.length > 0 && <Territory locations={locations} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
+          {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
+            <label>Ordenar por<select value={sortKey} onChange={event => { setSort({ ...sort, key: event.target.value }); setPage(0) }}>
+              {visible.map(key => <option key={key} value={key}>{columns[key]}</option>)}
+            </select></label>
+            <label>Ordem<select value={sort.direction} onChange={event => { setSort({ key: sortKey, direction: Number(event.target.value) }); setPage(0) }}>
+              <option value={1}>Crescente</option><option value={-1}>Decrescente</option>
+            </select></label>
+          </div>}
           <div className="risk-table" tabIndex="0" role="region" aria-label="Prévia da planilha">
-            <table><thead><tr>{visible.map(key => {
-              const SortIcon = sort.key !== key ? ArrowUpDown : sort.direction === 1 ? ArrowUp : ArrowDown
-              return <th key={key} scope="col" aria-sort={sort.key === key ? (sort.direction === 1 ? 'ascending' : 'descending') : undefined}>
-                <button onClick={() => { setSort({ key, direction: sort.key === key ? -sort.direction : 1 }); setPage(0) }}>{columns[key]} <SortIcon size={14} /></button>
+            <table role="table"><thead role="rowgroup"><tr role="row">{visible.map(key => {
+              const SortIcon = sortKey !== key ? ArrowUpDown : sort.direction === 1 ? ArrowUp : ArrowDown
+              return <th role="columnheader" key={key} scope="col" aria-sort={sortKey === key ? (sort.direction === 1 ? 'ascending' : 'descending') : undefined}>
+                <button onClick={() => { setSort({ key, direction: sortKey === key ? -sort.direction : 1 }); setPage(0) }}><span>{columns[key]}</span> <SortIcon size={14} /></button><span className="risk-mobile-heading">{columns[key]}</span>
               </th>
             })}</tr></thead>
-            <tbody>{sorted.length ? sorted.slice(current * pageSize, (current + 1) * pageSize).map((row, index) =>
-              <tr key={index}>{visible.map(key => <td key={key} data-yes={row[key] === true || undefined}>{display(row, key) || '—'}</td>)}</tr>
-            ) : <tr><td colSpan={visible.length}>{files.length ? 'Nenhum registro no recorte selecionado.' : 'Importe uma planilha para preencher a prévia.'}</td></tr>}</tbody></table>
+            <tbody role="rowgroup">{sorted.length ? sorted.slice(current * pageSize, (current + 1) * pageSize).map((row, index) =>
+              <tr role="row" key={index}>{visible.map(key => <td role="cell" key={key} data-yes={row[key] === true || undefined}>
+                <span className="risk-cell-label" aria-hidden="true">{columns[key]}</span><span>{display(row, key) || '—'}</span>
+              </td>)}</tr>
+            ) : <tr role="row" className="risk-empty-row"><td role="cell" colSpan={visible.length}>{files.length ? 'Nenhum registro no recorte selecionado.' : 'Importe uma planilha para preencher a prévia.'}</td></tr>}</tbody></table>
           </div>
           {pages > 1 && <div className="risk-actions">
             <button className="risk-button" disabled={!current} onClick={() => setPage(current - 1)}>Anterior</button>
             <span>Página {current + 1} de {pages}</span>
             <button className="risk-button" disabled={current + 1 === pages} onClick={() => setPage(current + 1)}>Próxima</button>
           </div>}
+          {files.length > 0 && <>
+            {files.length === 1 && <p className="risk-muted">Importe outra planilha para cruzar os registros por CPF ou CNS.</p>}
+            <details className="risk-column-settings">
+              <summary>Indicadores do recorte</summary>
+              <p className="risk-muted mb-3">Contagens por paciente identificado. Os grupos podem se sobrepor.</p>
+              <div className="risk-metrics" aria-live="polite">
+                {Object.entries(metrics).filter(([key]) => counts[key] !== null).map(([key, label]) => <div key={key} className="risk-panel risk-metric">
+                  <strong>{number.format(counts[key])}</strong><span>{label}</span>
+                  {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{activePregnancy} com gestação ativa indicada</small>}
+                  {key === 'women' && unknownAge > 0 && <small>{unknownAge} registro(s) sem nascimento válido</small>}
+                </div>)}
+              </div>
+            </details>
+          </>}
         </section>
+        {files.length > 0 && <section className="risk-panel risk-settings" aria-labelledby="settings-title">
+          <div className="risk-heading">
+            <h2 id="settings-title">
+              <button type="button" aria-expanded={settingsOpen} aria-controls="risk-settings-body"
+                onClick={() => setSettingsOpen(open => !open)}>
+                {settingsOpen ? <ArrowUp size={16} /> : <ArrowDown size={16} />} Configurar planilha final
+              </button>
+            </h2>
+            <button className="risk-button risk-primary" onClick={exportFile} disabled={!sorted.length || busy}><Download size={17} /> Exportar Excel</button>
+          </div>
+          <div id="risk-settings-body" className="risk-settings-body" hidden={!settingsOpen} tabIndex={settingsOpen ? 0 : undefined}>
+            <dl className="risk-meta">
+              <div><dt>UBS</dt><dd>{scope.unit}</dd></div><div><dt>Equipe</dt><dd>{scope.team}</dd></div>
+              <div><dt>Última exportação</dt><dd>{exported || 'Aguardando exportação'}</dd></div>
+            </dl>
+            <div className="risk-column-settings">
+              <p className="risk-muted">Arraste para reordenar, use as setas para mover ou a lixeira para ocultar.</p>
+              <button type="button" className="risk-button" onClick={() => { setColumnOrder(defaultColumns); setSort({ key: 'name', direction: 1 }); setPage(0) }}>
+                <RotateCcw size={15} /> Restaurar padrão
+              </button>
+              <ul className="risk-chips">
+                {visible.map((key, index) => <li key={key} draggable onDragStart={event => event.dataTransfer.setData('text/plain', key)}
+                  onDragOver={event => event.preventDefault()} onDrop={event => { event.preventDefault(); moveColumn(event.dataTransfer.getData('text/plain'), key) }}>
+                  <GripVertical size={15} aria-hidden="true" /><span>{columns[key]}</span>
+                  <button disabled={!index} aria-label={'Mover ' + columns[key] + ' para a esquerda'} onClick={() => moveColumn(key, visible[index - 1])}><ArrowUp size={14} /></button>
+                  <button disabled={index === visible.length - 1} aria-label={'Mover ' + columns[key] + ' para a direita'} onClick={() => moveColumn(key, visible[index + 1])}><ArrowDown size={14} /></button>
+                  <button disabled={visible.length === 1} aria-label={'Ocultar ' + columns[key]} onClick={() => hideColumn(key)}><Trash2 size={14} /></button>
+                </li>)}
+              </ul>
+            </div>
+          </div>
+        </section>}
       </div>
     </main>
   </>

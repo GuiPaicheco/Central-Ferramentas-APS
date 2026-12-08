@@ -16,47 +16,42 @@ export const metrics = {
 }
 
 export const columns = {
-  name: 'Paciente', cpf: 'CPF', cns: 'CNS', birth: 'Nascimento',
+  name: 'Paciente', cpf: 'CPF', cns: 'CNS', birth: 'Nascimento', age: 'Idade',
   unit: 'UBS', team: 'Equipe', ...metrics, review: 'Vinculação',
 }
 
-export const aliases = {
-  name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo'],
-  cpf: ['cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf'],
-  cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns'],
-  birth: ['nascimento', 'data nascimento', 'data de nascimento', 'dt nascimento'],
-  age: ['idade', 'idade anos', 'idade em anos'],
-  unit: ['ubs', 'cnes', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade'],
-  team: ['equipe', 'ine', 'nome equipe', 'nome da equipe', 'equipe de saude'],
+const aliases = {
+  name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo', 'nome da pessoa', 'cidadao', 'usuario', 'beneficiario', 'nome beneficiario'],
+  cpf: ['cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
+  cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns', 'nr cns', 'cartao do sus', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
+  birth: ['nascimento', 'data nascimento', 'data de nascimento', 'dt nascimento', 'dt nasc', 'data nasc', 'data de nasc', 'nasc', 'nascimento paciente'],
+  unit: ['ubs', 'cnes', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade', 'nome do estabelecimento', 'unidade de atendimento', 'unidade de referencia', 'unidade basica de saude', 'unidade vinculada', 'nome cnes'],
+  team: ['equipe', 'ine', 'nome equipe', 'nome da equipe', 'equipe de saude', 'equipe vinculada', 'equipe de referencia', 'nome equipe esf', 'codigo ine'],
   homeCare: ['domiciliado acamado', 'domiciliado ou acamado', 'domiciliado acamado indicador'],
-  domiciled: ['domiciliado', 'domiciliada', 'paciente domiciliado'],
-  bedridden: ['acamado', 'acamada', 'paciente acamado'],
+  domiciled: ['domiciliado', 'domiciliada', 'paciente domiciliado', 'esta domiciliado', 'condicao domiciliado'],
+  bedridden: ['acamado', 'acamada', 'paciente acamado', 'esta acamado', 'condicao acamado'],
   pregnant: ['gestante', 'gestacao', 'esta gestante', 'gravida'],
 }
 
-export const mappingLabels = {
-  ...columns, age: 'Idade (anos)', homeCare: 'Domiciliado ou acamado',
-  domiciled: 'Domiciliado', bedridden: 'Acamado', pregnant: 'Gestação ativa (se disponível)',
-}
 const clean = value => String(value ?? '').trim()
 export const normalize = value => clean(value).normalize('NFD').replace(/\p{Diacritic}/gu, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
-export function suggestMapping(row) {
-  const headers = row.map(normalize)
-  return Object.fromEntries(Object.entries(aliases).map(([key, names]) => [
-    key, names.map(name => headers.indexOf(name)).find(index => index >= 0) ?? -1,
-  ]))
-}
-
 export function findHeader(rows) {
-  let best = { index: 0, score: 0 }
-  rows.slice(0, 40).forEach((row, index) => {
-    const mapping = suggestMapping(row)
-    const score = Object.values(mapping).filter(value => value >= 0).length
-    if (score > best.score && ['name', 'cpf', 'cns'].some(key => mapping[key] >= 0)) best = { index, score }
+  let best = null
+  rows.slice(0, 60).forEach((row, index) => {
+    const headers = row.map(value => normalize(value)
+      .replace(/^(n|nr|nro|numero|num|no) (do |da )?(?=cpf\b|cns\b|cartao\b)/, '')
+      .replace(/ (do |da |de )?(paciente|cidadao|usuario|beneficiario)$/, ''))
+    const mapping = Object.fromEntries(Object.entries(aliases).map(([key, names]) => [
+      key, names.map(name => headers.indexOf(name)).find(column => column >= 0) ?? -1,
+    ]))
+    if (['name', 'cpf', 'cns'].every(key => mapping[key] < 0)) return
+    const identity = (mapping.name >= 0 ? 2 : 0) + (mapping.cpf >= 0 || mapping.cns >= 0 ? 3 : 0)
+    const score = identity * 20 + Object.values(mapping).filter(value => value >= 0).length
+    if (!best || score > best.score) best = { header: index, mapping, score }
   })
-  return best.index
+  return best
 }
 
 function identifier(value, length) {
@@ -67,9 +62,13 @@ function identifier(value, length) {
   return digits.length === length && !/^(\d)\1+$/.test(digits) ? digits : ''
 }
 
-function birthDate(value) {
+function birthDate(value, date1904) {
   if (value instanceof Date && !Number.isNaN(value.valueOf())) return value.toISOString().slice(0, 10)
-  const raw = clean(value)
+  if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 100000) {
+    const offset = date1904 ? 24107 : value < 60 ? 25568 : 25569
+    return new Date((Math.floor(value) - offset) * 86400000).toISOString().slice(0, 10)
+  }
+  const raw = clean(value).replace(/[T ]\d{2}:\d{2}.*$/, '')
   const brazilian = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/)
   const iso = brazilian
     ? [brazilian[3], brazilian[2].padStart(2, '0'), brazilian[1].padStart(2, '0')].join('-')
@@ -82,7 +81,7 @@ function birthDate(value) {
 const yes = value => ['1', 'sim', 's', 'true', 'verdadeiro', 'x'].includes(normalize(value))
 
 export function readRecords(rows, config, source) {
-  const { header, mapping, unit, team } = config
+  const { header, mapping, date1904 } = config
   return rows.slice(header + 1).flatMap(row => {
     const get = key => row[mapping[key]]
     const name = clean(get('name'))
@@ -90,10 +89,9 @@ export function readRecords(rows, config, source) {
     const cns = identifier(get('cns'), 15)
     if (!name && !cpf && !cns) return []
     if (!cpf && !cns && /^(total( geral)?|subtotal|fim do relatorio)$/.test(normalize(name))) return []
-    const age = /^\d{1,3}(\s+anos?)?$/.test(normalize(get('age'))) ? parseInt(get('age'), 10) : null
     return [{
-      name, cpf, cns, source, birth: birthDate(get('birth')),
-      unit: clean(get('unit')) || unit, team: clean(get('team')) || team, age,
+      name, cpf, cns, source, birth: birthDate(get('birth'), date1904),
+      unit: clean(get('unit')), team: clean(get('team')),
       activePregnancy: yes(get('pregnant')),
       homeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => yes(get(key))),
     }]
@@ -147,10 +145,9 @@ export function consolidate(files, today) {
       row.locations = locations
       row.review = conflict ? 'Dados conflitantes' : (!row.cpf && !row.cns ? 'Sem CPF/CNS válido' : '')
       for (const key of Object.keys(sources)) row[key] = memberships.has(key)
-      const ages = entries.filter(entry => entry.source === 'women').map(entry => entry.age).filter(age => age !== null)
-      const age = ageAt(row.birth, today) ?? ages[0]
-      row.women = row.women && age >= 25 && age <= 64
-      row.womenUnknownAge = memberships.has('women') && age === undefined
+      row.age = ageAt(row.birth, today)
+      row.women = row.women && row.age !== null && row.age >= 25 && row.age <= 64
+      row.womenUnknownAge = memberships.has('women') && row.age === null
       row.activePregnancy = entries.some(record => record.source === 'pregnancy' && record.activePregnancy)
       row.homeCare = entries.some(record => record.homeCare)
       result.push(row)
@@ -174,4 +171,4 @@ export function countMetrics(rows, files) {
 export const localDate = date => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(date)
 export const dateLabel = date => date ? date.split('-').reverse().join('/') : ''
 export const display = (row, key) => typeof row[key] === 'boolean' ? (row[key] ? 'Sim' : '') :
-  (key === 'birth' ? dateLabel(row[key]) : row[key]) || ''
+  (key === 'birth' ? dateLabel(row[key]) : key === 'age' ? String(row.age ?? '') : row[key]) || ''
