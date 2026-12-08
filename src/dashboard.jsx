@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { ArrowUpRight, Blocks, Building2, Download, Globe, LayoutGrid, Mail, Monitor, Phone, ShieldPlus } from 'lucide-react'
+import { ArrowUpRight, Blocks, Building2, Download, Globe, LayoutGrid, Mail, Monitor, Phone, Search, ShieldPlus } from 'lucide-react'
 import { tools } from './tools'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 
