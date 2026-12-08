@@ -23,7 +23,6 @@
 .risk-fields label { display: grid; gap: .25rem; min-width: 0; color: #334155; font-size: .8rem; font-weight: 650; }
 .risk-fields select, .risk-fields input { min-width: 0; max-width: 100%; padding: .45rem .6rem; border: 1px solid #cbd5e1; border-radius: .45rem; background: white; font-weight: 400; }
 .risk-heading select { max-width: min(62vw, 18rem); }
-.risk-map .risk-fields { margin: .75rem 0; }
 .risk-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .risk-metric { display: flex; flex-direction: column; align-items: flex-start; }
 .risk-metric strong { color: #072a7e; font-size: 1.7rem; line-height: 1.12; }
