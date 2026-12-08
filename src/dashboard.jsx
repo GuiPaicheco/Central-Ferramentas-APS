@@ -190,7 +190,12 @@ export default function Dashboard() {
             </ul>
           </div>
         </div>
-        <div className="shell"><p className="border-t border-white/20 py-4 text-xs text-blue-100">Prefeitura Municipal de Betim · Minas Gerais</p></div>
+        <div className="shell">
+          <div className="flex flex-col gap-2 border-t border-white/20 py-4 text-xs text-blue-100 md:flex-row md:items-baseline md:justify-between md:gap-6">
+            <p>Prefeitura Municipal de Betim · Minas Gerais</p>
+            <p className="md:text-right">Sugestões? Envie um e-mail para o <a href="mailto:sms.daps.sistemasaps@betim.mg.gov.br" className="font-semibold underline underline-offset-2">Suporte Técnico</a> com detalhes.</p>
+          </div>
+        </div>
       </footer>
     </>
   )
