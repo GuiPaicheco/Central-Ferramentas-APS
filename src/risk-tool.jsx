@@ -202,9 +202,9 @@ export default function RiskTool() {
     <main className="risk-tool">
       <section className="hero text-white">
         <div className="shell py-10 sm:py-14">
-          <p className="text-sm font-semibold text-blue-100">Sistemas Internos · Ferramenta 01</p>
-          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-5xl">Perfil de risco por UBS</h1>
-          <p className="mt-3 max-w-2xl text-blue-100">Cruze os cadastros do GDI com os relatórios do Painel de Monitoramento e acompanhe os grupos de cuidado por unidade e equipe.</p>
+          <p className="text-sm font-semibold text-blue-100">Sistemas Internos · Perfil de risco por UBS</p>
+          <h1 className="mt-2 text-3xl font-bold tracking-tight sm:text-5xl">Planilha - Painel</h1>
+          <p className="mt-3 max-w-2xl text-blue-100">Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada paciente em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.</p>
         </div>
       </section>
       <div className="shell risk-stack py-7">

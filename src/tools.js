@@ -7,8 +7,8 @@ const categories = ['Extensão do Chrome', 'Aplicativo', INTERNAL_SYSTEM, 'Exten
 
 export const tools = Array.from({ length: 15 }, (_, index) => ({
   id: index + 1,
-  name: `Ferramenta ${String(index + 1).padStart(2, '0')}`,
-  description: index === 0 ? 'Perfil de risco por UBS com dados do GDI e do Painel de Monitoramento.' : 'Vou colocar uma ferramenta aqui',
+  name: index === 0 ? 'Planilha - Painel' : `Ferramenta ${String(index + 1).padStart(2, '0')}`,
+  description: index === 0 ? 'Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada paciente em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.' : 'Vou colocar uma ferramenta aqui',
   category: index === 0 ? INTERNAL_SYSTEM : categories[index % categories.length],
   url: index === 0 ? '/ferramentas/01/' : null,
 }))
