@@ -133,3 +133,22 @@
 @media (min-width: 750px) {
   .risk-chart-scale { margin-left: calc(14rem + .75rem); margin-right: calc(8rem + .75rem); }
 }
+.risk-chart-legend { list-style: none; padding: 0; margin: .6rem 0 0; display: flex; flex-wrap: wrap; gap: .45rem 1rem; }
+.risk-chart-legend li { color: #334155; font-size: .8rem; min-width: 0; overflow-wrap: anywhere; }
+.risk-chart-legend i { display: inline-block; width: .65rem; height: .65rem; margin-right: .35rem; border-radius: 2px; }
+.risk-plot { display: block; width: 100%; max-height: 340px; margin-top: .65rem; }
+.risk-plot text { fill: #475569; font: 15px system-ui, sans-serif; }
+.risk-chart-snapshot { display: grid; gap: .5rem; margin: .65rem 0; padding: .7rem; border: 1px solid var(--line); border-radius: .5rem; }
+.risk-chart-snapshot > button { justify-self: start; }
+.risk-chart-fields label input { min-width: 0; width: 100%; border: 1px solid var(--line); border-radius: .4rem; background: white; padding: .35rem .5rem; }
+.risk-chart-dates { display: flex; flex-wrap: wrap; gap: .35rem; }
+.risk-chart-track[data-chart^="stacked"] { display: flex; overflow: hidden; }
+.risk-chart-track[data-chart^="stacked"] .risk-chart-remainder { width: var(--rest); background: #94a3b8; }
+.risk-chart-track-note { grid-column: 1 / -1; color: #475569; }
+.risk-chart-track[data-chart="funnel"] { height: 1rem; background: transparent; }
+.risk-chart-track[data-chart="funnel"] > span { margin-inline: auto; border-radius: 0; clip-path: polygon(0 0, 100% 0, 94% 100%, 6% 100%); }
+.risk-treemap { height: clamp(160px, 32vw, 245px); margin-top: .6rem; }
+.risk-treemap-split, .risk-treemap-branch, .risk-treemap-tile { display: flex; min-width: 0; min-height: 0; }
+.risk-treemap-split { width: 100%; height: 100%; }
+.risk-treemap-branch { flex-basis: 0; }
+.risk-treemap-tile { width: 100%; height: 100%; display: block; border: 1px solid #f8fafc; padding: .25rem; overflow: hidden; color: #fff; font-size: .73rem; overflow-wrap: anywhere; }

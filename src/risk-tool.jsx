@@ -1,6 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, GripVertical, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Brand } from './dashboard'
+import IndicatorChart from './risk-indicator-chart'
 import { sources, metrics, columns, findHeader, readRecords, consolidate, countMetrics, filterPatients, NO_UNIT_FILTER, localDate, display } from './risk-data'
 import './styles.css'
 import './risk.css'
@@ -72,7 +73,7 @@ export default function RiskTool() {
   const [importProgress, setImportProgress] = useState(null)
   const [failedImports, setFailedImports] = useState([])
   const [settingsOpen, setSettingsOpen] = useState(false)
-  const [chartType, setChartType] = useState('bars')
+  const [indicatorHistory, setIndicatorHistory] = useState([])
   const [error, setError] = useState('')
   const [columnOrder, setColumnOrder] = useState(defaultColumns)
   const [sort, setSort] = useState({ key: 'name', direction: 1 })
@@ -110,8 +111,6 @@ export default function RiskTool() {
   const availableMetrics = Object.entries(metrics).filter(([key]) => counts[key] !== null)
   const usesGdiBase = counts.gdi !== null
   const percentBase = usesGdiBase ? counts.gdi : filtered.length
-  const highestShare = percentBase ? Math.max(0, ...availableMetrics.map(([key]) => counts[key] / percentBase)) : 0
-  const chartScale = Math.max(1, Math.ceil(highestShare * 2) / 2)
   const unassignedCount = filtered.filter(row => !row.unit).length
   const review = filtered.filter(row => row.identityReview).length
   const percentageDetail = key => percentBase
@@ -300,25 +299,9 @@ export default function RiskTool() {
                 {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{counts.activePregnancy} com gestação ativa indicada</small>}
               </div>)}
             </div>
-            <figure className="risk-chart" aria-labelledby="risk-chart-title">
-              <figcaption id="risk-chart-title">Comparação dos indicadores</figcaption>
-              <label className="risk-chart-control">Tipo de gráfico
-                <select value={chartType} onChange={event => setChartType(event.target.value)}>
-                  <option value="bars">Barras horizontais</option>
-                  <option value="dots">Pontos</option>
-                </select>
-              </label>
-              <ul className="risk-chart-bars">
-                {availableMetrics.map(([key, label]) => <li key={key}>
-                  <span className="risk-chart-label">{label}</span>
-                  <span className="risk-chart-count" title={percentageDetail(key)}>{number.format(counts[key])} · {shareLabel(counts[key], percentBase)}</span>
-                  <span className="risk-chart-track" data-chart={chartType} aria-hidden="true">
-                    {percentBase > 0 && <span style={{ '--share': `${100 * counts[key] / (percentBase * chartScale)}%` }} />}
-                  </span>
-                </li>)}
-              </ul>
-              <div className="risk-chart-scale" aria-hidden="true"><span>0%</span><span>{percent.format(chartScale / 2)}</span><span>{percent.format(chartScale)}</span></div>
-            </figure>
+            <IndicatorChart metrics={availableMetrics} counts={counts} total={percentBase}
+              detail={percentageDetail} today={today} history={indicatorHistory} setHistory={setIndicatorHistory}
+              scopeKey={JSON.stringify([unit, team, [...activeConditions].sort(), usesGdiBase])} />
           </section>}
           {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
             <label>Ordenar por<select value={sortKey} onChange={event => { setSort({ ...sort, key: event.target.value }); setPage(0) }}>
