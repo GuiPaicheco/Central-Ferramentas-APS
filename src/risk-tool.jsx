@@ -112,6 +112,7 @@ export default function RiskTool() {
   const percentBase = usesGdiBase ? counts.gdi : filtered.length
   const highestShare = percentBase ? Math.max(0, ...availableMetrics.map(([key]) => counts[key] / percentBase)) : 0
   const chartScale = Math.max(1, Math.ceil(highestShare * 2) / 2)
+  const unassignedCount = filtered.filter(row => !row.unit).length
   const review = filtered.filter(row => row.identityReview).length
   const percentageDetail = key => percentBase
     ? `${number.format(counts[key])} de ${number.format(percentBase)} ${usesGdiBase ? 'cadastros no GDI' : 'registros consolidados'}`
@@ -285,7 +286,7 @@ export default function RiskTool() {
             <h3 id="risk-indicators-title">Indicadores do recorte</h3>
             <p className="risk-muted mb-3">
               Base dos percentuais: {number.format(percentBase)} {usesGdiBase ? 'cadastros no GDI' : 'registros na prévia consolidada'} no recorte.
-              {usesGdiBase && ' As contagens de identificados incluem todas as fontes. Os percentuais consideram apenas o cruzamento com o GDI.'}
+              {' Os indicadores das planilhas contam as linhas de origem no recorte, inclusive as que precisam de revisão.'}
               {' Uma pessoa pode aparecer em mais de um grupo.'}
             </p>
             {!unit && unassignedCount > 0 && <p className="risk-muted mb-3">
