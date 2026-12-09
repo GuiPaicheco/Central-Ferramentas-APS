@@ -42,7 +42,8 @@ async function loadImport(file, source) {
   return {
     id: crypto.randomUUID(), source, name: file.name, records,
     hasHomeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => mapping[key] >= 0),
-    hasPregnancy: mapping.pregnant >= 0,
+    hasPregnancy: source === 'pregnancy' && ['pregnant', 'pregnancyStart', 'gestationalAge']
+      .some(key => mapping[key] >= 0),
   }
 }
 
