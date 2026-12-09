@@ -120,6 +120,16 @@
 .risk-chart-track { display: block; grid-column: 1 / -1; border-radius: 999px; height: .5rem; background: #e2e8f0; }
 .risk-chart-track > span { display: block; border-radius: inherit; height: 100%; background: #2152b2; }
 @media (min-width: 750px) {
-  .risk-chart-bars li { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 4.5rem; }
+  .risk-chart-bars li { grid-template-columns: minmax(0, 14rem) minmax(0, 1fr) 8rem; }
   .risk-chart-track { grid-column: 2; grid-row: 1; }
+}
+
+.risk-chart-control { display: flex; align-items: center; flex-wrap: wrap; gap: .5rem; color: #334155; font-size: .875rem; margin-bottom: .7rem; }
+.risk-chart-control select { border: 1px solid var(--line); border-radius: .4rem; background: #fff; padding: .35rem .5rem; }
+.risk-chart-track > span { width: var(--share); }
+.risk-chart-track[data-chart="dots"] { position: relative; height: .25rem; }
+.risk-chart-track[data-chart="dots"] > span { position: absolute; top: 50%; left: var(--share); width: .68rem; height: .68rem; transform: translate(-50%, -50%); }
+.risk-chart-scale { display: flex; justify-content: space-between; color: #475569; font-size: .75rem; padding-top: .45rem; }
+@media (min-width: 750px) {
+  .risk-chart-scale { margin-left: calc(14rem + .75rem); margin-right: calc(8rem + .75rem); }
 }
