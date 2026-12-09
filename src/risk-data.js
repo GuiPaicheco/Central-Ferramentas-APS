@@ -21,9 +21,9 @@ export const columns = {
 }
 
 const aliases = {
-  name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo', 'nome da pessoa', 'cidadao', 'usuario', 'beneficiario', 'nome beneficiario'],
+  name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo', 'nome da pessoa', 'cidadao', 'usuario', 'beneficiario', 'nome beneficiario', 'nome da cidada', 'nome da usuaria', 'nome da mulher', 'nome completo da paciente', 'nome da beneficiaria', 'cidada', 'usuaria', 'beneficiaria'],
   cpf: ['cpf', 'entf cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
-  cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns', 'nr cns', 'cartao do sus', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
+  cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns', 'nr cns', 'cartao do sus', 'no cartao sus', 'numero do cartao nacional de saude', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
   birth: ['nascimento', 'data nascimento', 'data de nascimento', 'dt nascimento', 'dt nasc', 'data nasc', 'data de nasc', 'nasc', 'nascimento paciente'],
   unit: ['ubs', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade', 'nome do estabelecimento', 'unidade de atendimento', 'unidade de referencia', 'unidade basica de saude', 'unidade vinculada', 'nome cnes'],
   cnes: ['cnes', 'codigo cnes', 'numero cnes', 'cod cnes', 'cnes da unidade', 'cnes unidade', 'cnes do estabelecimento'],
@@ -106,20 +106,37 @@ function canonicalUnit(unit, cnes) {
     unitsByName.get(longName) ?? (clean(unit) || clean(cnes))
 }
 
+const identityColumns = ['name', 'cpf', 'cns']
+const identityHeading = /nome|paciente|cidad[aã]|usu[aá]ri|benefici[aá]ri|mulher|cpf|cns|cart[aã]o/i
+
+function normalizeHeader(value) {
+  return normalize(value)
+    .replace(/^(n|nr|nro|numero|num|no) (do |da )?(?=cpf\b|cns\b|cartao\b)/, '')
+    .replace(/ (do |da |de )?(paciente|cidada[oa]|usuari[oa]|beneficiari[oa]|mulher)$/, '')
+}
+
+const headerAliases = Object.fromEntries(Object.entries(aliases).map(([key, names]) => [
+  key, [...new Set(names.flatMap(name => [name, normalizeHeader(name)]))],
+]))
+
 export function findHeader(rows) {
   let best = null
-  rows.slice(0, 60).forEach((row, index) => {
-    const headers = row.map(value => normalize(value)
-      .replace(/^(n|nr|nro|numero|num|no) (do |da )?(?=cpf\b|cns\b|cartao\b)/, '')
-      .replace(/ (do |da |de )?(paciente|cidadao|usuario|beneficiario)$/, ''))
-    const mapping = Object.fromEntries(Object.entries(aliases).map(([key, names]) => [
-      key, names.map(name => headers.indexOf(name)).find(column => column >= 0) ?? -1,
+  for (let index = 0; index < rows.length; index++) {
+    // Prefer the report opening. Continue through any preamble if it has no header.
+    if (index >= 60 && best) break
+    const row = rows[index]
+    if (!row?.some(value => typeof value === 'string' && identityHeading.test(value))) continue
+    const raw = row.map(normalize)
+    const normalized = raw.map(normalizeHeader)
+    const mapping = Object.fromEntries(Object.entries(headerAliases).map(([key, names]) => [
+      key, names.map(name => raw.indexOf(name)).find(column => column >= 0) ??
+        names.map(name => normalized.indexOf(name)).find(column => column >= 0) ?? -1,
     ]))
-    if (['name', 'cpf', 'cns'].every(key => mapping[key] < 0)) return
+    if (identityColumns.every(key => mapping[key] < 0)) continue
     const identity = (mapping.name >= 0 ? 2 : 0) + (mapping.cpf >= 0 || mapping.cns >= 0 ? 3 : 0)
-    const score = identity * 20 + Object.values(mapping).filter(value => value >= 0).length
+    const score = identity * 20 + new Set(Object.values(mapping).filter(value => value >= 0)).size
     if (!best || score > best.score) best = { header: index, mapping, score }
-  })
+  }
   return best
 }
 
