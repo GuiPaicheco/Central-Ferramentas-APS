@@ -63,6 +63,8 @@ function Territory({ locations, unit, team, setUnit, setTeam }) {
 export default function RiskTool() {
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
+  const [importProgress, setImportProgress] = useState(null)
+  const [failedImports, setFailedImports] = useState([])
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [error, setError] = useState('')
   const [columnOrder, setColumnOrder] = useState(defaultColumns)
@@ -107,19 +109,31 @@ export default function RiskTool() {
     [...new Set(selectedLocations.map(location => location[key]).filter(Boolean))].sort(collator.compare).join(' · ') || 'Não informada',
   ]))
 
-  async function open(file, source) {
+  async function importFiles(selection, source) {
     setBusy(true)
     setError('')
+    setFailedImports([])
+    const imported = []
+    const failures = []
     try {
-      const imported = await loadImport(file, source)
-      setFiles(previous => [...previous, imported])
-      setPage(0)
-    } catch (err) {
-      const reason = err.message === 'Não encontrei colunas de nome, CPF ou CNS no arquivo.'
-        ? err.message
-        : 'Não foi possível abrir a planilha. Confira o formato e se o arquivo está protegido.'
-      setError(file.name + ' · ' + reason)
+      for (const [index, file] of selection.entries()) {
+        setImportProgress({ current: index + 1, total: selection.length })
+        try {
+          imported.push(await loadImport(file, source))
+        } catch (err) {
+          const reason = err.message === 'Não encontrei colunas de nome, CPF ou CNS no arquivo.'
+            ? err.message
+            : 'Confira o formato e se o arquivo está protegido.'
+          failures.push(file.name + ' · ' + reason)
+        }
+      }
+      if (imported.length) {
+        setFiles(previous => [...previous, ...imported])
+        setPage(0)
+      }
+      setFailedImports(failures)
     } finally {
+      setImportProgress(null)
       setBusy(false)
     }
   }
@@ -185,15 +199,15 @@ export default function RiskTool() {
         <section className="risk-panel risk-import-panel" aria-labelledby="import-title">
           <div className="risk-heading">
             <div><h2 id="import-title"><Upload size={20} /> Importar planilhas</h2>
-              <p className="risk-muted">Selecione a fonte de cada arquivo. Formatos aceitos: XLSX, XLS, CSV, TSV e ODS.</p></div>
+              <p className="risk-muted">Selecione um ou vários arquivos da mesma fonte de uma vez. Formatos aceitos: XLSX, XLS, CSV, TSV e ODS.</p></div>
             <a className="risk-source" href="http://sigss.betim.mg.gov.br/statistical-monitoring/new-finance" target="_blank" rel="noreferrer">Painel de Monitoramento ↗</a>
           </div>
           <div className="risk-imports">
             {Object.entries(sources).map(([key, label]) => <div key={key} className="risk-import">
               <label className="risk-file-pick">
                 <FileSpreadsheet size={17} aria-hidden="true" /><span>{label}</span>
-                <input type="file" className="sr-only" disabled={busy} accept=".xlsx,.xls,.csv,.tsv,.ods" aria-label={'Importar ' + label}
-                  onChange={event => { const file = event.target.files[0]; event.target.value = ''; if (file) open(file, key) }} />
+                <input type="file" multiple className="sr-only" disabled={busy} accept=".xlsx,.xls,.csv,.tsv,.ods" aria-label={'Importar ' + label}
+                  onChange={event => { const selection = Array.from(event.target.files ?? []); event.target.value = ''; if (selection.length) importFiles(selection, key) }} />
               </label>
               {files.filter(file => file.source === key).map(file => <div key={file.id} className="risk-file">
                 <span title={file.name}>{file.name} · {number.format(file.records.length)} linhas</span>
@@ -204,7 +218,13 @@ export default function RiskTool() {
           <p className="risk-local"><ShieldCheck size={16} /> Os arquivos são processados nesta aba. Atualizar ou fechar a página limpa os dados importados.</p>
         </section>
         {error && <p role="alert" className="risk-error">{error}</p>}
-        {busy && <p role="status" className="risk-muted">Processando planilha…</p>}
+        {failedImports.length > 0 && <div role="alert" className="risk-error">
+          <p>Arquivos que não puderam ser importados</p>
+          <ul className="list-disc pl-5">{failedImports.map((message, index) => <li key={index}>{message}</li>)}</ul>
+        </div>}
+        {busy && <p role="status" className="risk-muted">{importProgress
+          ? `Importando arquivo ${importProgress.current} de ${importProgress.total}…`
+          : 'Processando planilha…'}</p>}
         <section className="risk-panel risk-preview" aria-labelledby="table-title">
           <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
             <p className="risk-muted" aria-live="polite">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}.</p>
