@@ -1,48 +1,112 @@
 import { columns, display } from './risk-data'
+import { groupReportRows, summaryColumnLabels } from './risk-report'
 
-export async function exportWorkbook({ rows, visible, scope, date, day }) {
-  if (rows.length > 1048571) throw new Error('Limite de linhas do Excel excedido')
-  const { default: ExcelJS } = await import('exceljs')
-  const workbook = new ExcelJS.Workbook()
-  const sheet = workbook.addWorksheet('Pacientes', { views: [{ state: 'frozen', ySplit: 5 }] })
-  const color = (cell, rgb) => {
-    cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + rgb } }
+function sheetName(workbook, label) {
+  const base = label.replace(/[\\/\[\]:*?]/g, ' ').trim().replace(/^'+|'+$/g, '') || 'Dados'
+  let name = base.slice(0, 31).replace(/'+$/, '')
+  let suffix = 2
+  const used = new Set(workbook.worksheets.map(sheet => sheet.name.toLowerCase()))
+  while (used.has(name.toLowerCase())) {
+    const end = ` (${suffix++})`
+    name = base.slice(0, 31 - end.length) + end
   }
-  const heading = [
-    'Perfil de risco por UBS',
-    'UBS: ' + scope.unit,
-    'Equipe: ' + scope.team,
-    'Exportação: ' + date,
-  ]
-  heading.forEach((value, index) => {
-    const row = index + 1
-    if (visible.length > 1) sheet.mergeCells(row, 1, row, visible.length)
+  return name
+}
+
+function fill(cell, rgb) {
+  cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + rgb } }
+}
+
+function writeSheet(workbook, name, { heading, headers, records, values, highlight }) {
+  if (records.length + heading.length + 1 > 1048576) throw new Error('Limite de linhas do Excel excedido.')
+  const headerRow = heading.length + 1
+  const sheet = workbook.addWorksheet(sheetName(workbook, name), { views: [{ state: 'frozen', ySplit: headerRow }] })
+  heading.forEach((value, i) => {
+    const row = i + 1
+    if (headers.length > 1) sheet.mergeCells(row, 1, row, headers.length)
     const cell = sheet.getCell(row, 1)
     cell.value = value
-    cell.font = { bold: index === 0, size: index === 0 ? 16 : 11, color: { argb: 'FFFFFFFF' } }
+    cell.font = { bold: i === 0, size: i === 0 ? 16 : 11, color: { argb: 'FFFFFFFF' } }
     cell.alignment = { vertical: 'middle', wrapText: true }
-    color(cell, '072A7E')
-    sheet.getRow(row).height = index === 0 ? 28 : 30
+    fill(cell, '072A7E')
+    sheet.getRow(row).height = i === 0 ? 28 : 30
   })
-  sheet.addRow(visible.map(key => columns[key])).eachCell(cell => {
+  sheet.addRow(headers).eachCell(cell => {
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }
-    color(cell, '123C93')
+    cell.alignment = { vertical: 'middle', wrapText: true }
+    fill(cell, '123C93')
   })
-  sheet.getRow(5).height = 22
-  const widths = visible.map(key => Math.max(16, columns[key].length + 4))
-  rows.forEach((record, index) => {
-    const row = sheet.addRow(visible.map(key => display(record, key)))
-    row.eachCell({ includeEmpty: true }, (cell, col) => {
+  sheet.getRow(headerRow).height = 34
+  const widths = headers.map(label => Math.min(42, Math.max(16, label.length + 4)))
+  records.forEach((record, index) => {
+    sheet.addRow(values(record)).eachCell({ includeEmpty: true }, (cell, col) => {
       widths[col - 1] = Math.min(60, Math.max(widths[col - 1], String(cell.value ?? '').length + 3))
-      if (record[visible[col - 1]] === true) {
-        color(cell, 'E4F4E8')
+      if (highlight?.(record, col - 1)) {
+        fill(cell, 'E4F4E8')
         cell.font = { bold: true, color: { argb: 'FF11652C' } }
-      } else if (index % 2) color(cell, 'F1F5FA')
+      } else if (index % 2) fill(cell, 'F1F5FA')
       cell.alignment = { vertical: 'middle', wrapText: true }
     })
   })
   widths.forEach((width, index) => { sheet.getColumn(index + 1).width = width })
-  sheet.autoFilter = { from: { row: 5, column: 1 }, to: { row: rows.length + 5, column: visible.length } }
+  sheet.autoFilter = { from: { row: headerRow, column: 1 }, to: { row: records.length + headerRow, column: headers.length } }
+  return sheet
+}
+
+function addChart(workbook, chart) {
+  const sheet = workbook.addWorksheet(sheetName(workbook, 'Gráfico'))
+  sheet.getCell('A1').value = 'Indicadores · ' + (chart.title || 'Gráfico do painel')
+  sheet.getCell('A1').font = { bold: true, size: 15, color: { argb: 'FF072A7E' } }
+  sheet.getCell('A2').value = chart.scope
+  const image = workbook.addImage({ base64: chart.png, extension: 'png' })
+  sheet.addImage(image, { tl: { col: 0, row: 3 }, ext: { width: chart.width, height: chart.height } })
+  const tableRow = 5 + Math.ceil(chart.height / 20)
+  sheet.getRow(tableRow).values = ['Indicador do recorte atual', 'Quantidade', 'Base do recorte', 'Percentual']
+  sheet.getRow(tableRow).eachCell(cell => {
+    fill(cell, '123C93')
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+  })
+  chart.values.forEach(([label, count, total], index) => {
+    const row = sheet.getRow(tableRow + index + 1)
+    row.values = [label, count, total, total ? count / total : null]
+    row.getCell(4).numFmt = '0.0%'
+  })
+  const widths = [44, 18, 20, 17]
+  widths.forEach((value, index) => { sheet.getColumn(index + 1).width = value })
+}
+
+export async function exportWorkbook({ rows, files, visible, summaryVisible, scope, mode, acceptsLocation, chart, date, day }) {
+  const { default: ExcelJS } = await import('exceljs')
+  const workbook = new ExcelJS.Workbook()
+  const grouped = mode !== 'patients'
+  const groups = grouped ? groupReportRows(rows, files, mode, acceptsLocation) : []
+  if (grouped && !groups.length) throw new Error('Não há registros no recorte escolhido.')
+  const headings = (title, location) => [title, 'UBS: ' + location.unit, 'Equipe: ' + location.team, 'Exportação: ' + date]
+  const patients = (name, records, location) => writeSheet(workbook, name, {
+    heading: headings('Perfil de risco por UBS', location), headers: visible.map(key => columns[key]),
+    records, values: record => visible.map(key => display(record, key)),
+    highlight: (record, index) => record[visible[index]] === true,
+  })
+  if (mode === 'patients') patients('Pacientes', rows, scope)
+  else if (mode.startsWith('split')) {
+    for (const group of groups) {
+      const unit = group.unit || 'Sem UBS informada'
+      const team = group.team || (mode.endsWith('team') ? 'Sem equipe informada' : 'Todas as equipes')
+      patients(mode.endsWith('team') ? team : unit, group.rows, { unit, team })
+    }
+  } else {
+    const name = mode.endsWith('team') ? 'Consolidado por equipe' : 'Consolidado por UBS'
+    writeSheet(workbook, name, {
+      heading: [...headings(name, scope), 'Indicadores simples contam linhas de origem. Combinações contam pessoas vinculadas com todos os indicadores na mesma UBS ou equipe. Células vazias indicam fonte não importada.'],
+      headers: summaryVisible.map(key => summaryColumnLabels[key]), records: groups,
+      values: group => summaryVisible.map(key => {
+        if (key === 'unit') return group.unit || 'Sem UBS informada'
+        if (key === 'team') return group.team || 'Sem equipe informada'
+        return group.totals[key]
+      }),
+    })
+  }
+  if (chart) addChart(workbook, chart)
   const buffer = await workbook.xlsx.writeBuffer()
   const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
   const link = document.createElement('a')

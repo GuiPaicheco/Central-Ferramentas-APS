@@ -2,11 +2,20 @@ import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, GripVertical, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Brand } from './dashboard'
 import IndicatorChart from './risk-indicator-chart'
+import { summaryColumns, summaryColumnLabels } from './risk-report'
 import { sources, metrics, columns, findHeader, readRecords, consolidate, countMetrics, filterPatients, NO_UNIT_FILTER, localDate, display } from './risk-data'
 import './styles.css'
 import './risk.css'
 
 const defaultColumns = Object.keys(columns)
+const defaultSummaryColumns = summaryColumns.map(column => column.key)
+const exportModes = [
+  ['patients', 'Uma aba com todos os pacientes'],
+  ['split-team', 'Abas separadas por equipe'],
+  ['split-unit', 'Abas separadas por UBS'],
+  ['summary-team', 'Consolidado por equipe'],
+  ['summary-unit', 'Consolidado por UBS'],
+]
 const pageSize = 50
 const isFileDrag = event => event.dataTransfer.types.includes('Files')
 const number = new Intl.NumberFormat('pt-BR')
@@ -73,6 +82,9 @@ export default function RiskTool() {
   const [importProgress, setImportProgress] = useState(null)
   const [failedImports, setFailedImports] = useState([])
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [exportMode, setExportMode] = useState('patients')
+  const [includeChart, setIncludeChart] = useState(false)
+  const [summaryOrder, setSummaryOrder] = useState(defaultSummaryColumns)
   const [indicatorHistory, setIndicatorHistory] = useState([])
   const [error, setError] = useState('')
   const [columnOrder, setColumnOrder] = useState(defaultColumns)
@@ -93,6 +105,10 @@ export default function RiskTool() {
   }), [files, rows])
   const selected = columnOrder.filter(key => available.includes(key))
   const visible = selected.length ? selected : available
+  const isSummary = exportMode.startsWith('summary')
+  const summaryOptions = defaultSummaryColumns.filter(key => key !== 'team' || exportMode === 'summary-team')
+  const summarySelection = summaryOrder.filter(key => summaryOptions.includes(key))
+  const summaryVisible = summarySelection.length ? summarySelection : summaryOptions
   const sortKey = visible.includes(sort.key) ? sort.key : visible[0]
   const locations = useMemo(() => rows.flatMap(row => row.locations), [rows])
   const unassigned = useMemo(() => rows.filter(row => !row.unit), [rows])
@@ -184,10 +200,32 @@ export default function RiskTool() {
     try {
       const date = new Date()
       const { exportWorkbook } = await import('./risk-export')
-      await exportWorkbook({ rows: sorted, visible, scope, date: dateTime.format(date), day: localDate(date) })
+      let chart
+      if (includeChart) {
+        const node = document.getElementById('risk-indicator-chart')
+        if (!node) throw new Error('Gráfico indisponível neste recorte.')
+        const { toCanvas } = await import('html-to-image')
+        const canvas = await toCanvas(node, {
+          pixelRatio: 2, skipFonts: true, backgroundColor: '#f8fafc',
+          filter: element => !element.matches?.('.risk-chart-control, .risk-chart-snapshot, .risk-chart-fields'),
+        })
+        const scale = Math.min(1, 940 / (canvas.width / 2))
+        chart = {
+          png: canvas.toDataURL('image/png'), width: canvas.width * scale / 2, height: canvas.height * scale / 2,
+          title: node.dataset.exportTitle, scope: `UBS: ${scope.unit} · Equipe: ${scope.team}`,
+          values: availableMetrics.map(([key, label]) => [label, counts[key], percentBase]),
+        }
+      }
+      const acceptsLocation = location =>
+        (unit === NO_UNIT_FILTER ? !location.unit : !unit || location.unit === unit) && (!team || team === location.team)
+      await exportWorkbook({
+        rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, acceptsLocation, chart,
+        date: dateTime.format(date), day: localDate(date),
+      })
       setExported(dateTime.format(date))
-    } catch {
-      setError('Não foi possível gerar o Excel. Tente novamente.')
+    } catch (error) {
+      const knownErrors = ['Gráfico indisponível neste recorte.', 'Não há registros no recorte escolhido.', 'Limite de linhas do Excel excedido.']
+      setError(knownErrors.includes(error.message) ? error.message : 'Não foi possível gerar o Excel. Tente novamente.')
     } finally {
       setBusy(false)
     }
@@ -346,7 +384,42 @@ export default function RiskTool() {
               <div><dt>UBS</dt><dd>{scope.unit}</dd></div><div><dt>Equipe</dt><dd>{scope.team}</dd></div>
               <div><dt>Última exportação</dt><dd>{exported || 'Aguardando exportação'}</dd></div>
             </dl>
-            <div className="risk-column-settings">
+            <div className="risk-fields risk-export-fields">
+              <label>Organização das abas<select value={exportMode} onChange={event => setExportMode(event.target.value)}>
+                {exportModes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select></label>
+              <label className="risk-export-checkbox"><input type="checkbox" checked={includeChart}
+                onChange={event => setIncludeChart(event.target.checked)} /> Incluir gráfico como aba</label>
+            </div>
+            {isSummary ? <div className="risk-column-settings">
+              <p className="risk-muted">Escolha as colunas do consolidado e use as setas para ajustar a ordem.</p>
+              <button type="button" className="risk-button" onClick={() => setSummaryOrder(defaultSummaryColumns)}>
+                <RotateCcw size={15} /> Restaurar colunas do consolidado
+              </button>
+              <ul className="risk-chips">
+                {summaryVisible.map((key, index) => <li key={key}>
+                  <span>{summaryColumnLabels[key]}</span>
+                  {[-1, 1].map(direction => {
+                    const target = summaryVisible[index + direction]
+                    const Icon = direction === -1 ? ArrowUp : ArrowDown
+                    return <button key={direction} type="button" disabled={!target}
+                      aria-label={`Mover ${summaryColumnLabels[key]} para ${direction === -1 ? 'antes' : 'depois'}`}
+                      onClick={() => {
+                        const order = [...(summarySelection.length ? summaryOrder : defaultSummaryColumns)]
+                        const from = order.indexOf(key)
+                        const to = order.indexOf(target)
+                        ;[order[from], order[to]] = [order[to], order[from]]
+                        setSummaryOrder(order)
+                      }}><Icon size={14} /></button>
+                  })}
+                  <button type="button" disabled={summaryVisible.length === 1}
+                    aria-label={'Ocultar ' + summaryColumnLabels[key]}
+                    onClick={() => setSummaryOrder((summarySelection.length ? summaryOrder : defaultSummaryColumns).filter(column => column !== key))}>
+                    <Trash2 size={14} />
+                  </button>
+                </li>)}
+              </ul>
+            </div> : <div className="risk-column-settings">
               <p className="risk-muted">Arraste para reordenar, use as setas para mover ou a lixeira para ocultar.</p>
               <button type="button" className="risk-button" onClick={() => { setColumnOrder(defaultColumns); setSort({ key: 'name', direction: 1 }); setPage(0) }}>
                 <RotateCcw size={15} /> Restaurar padrão
@@ -360,7 +433,7 @@ export default function RiskTool() {
                   <button disabled={visible.length === 1} aria-label={'Ocultar ' + columns[key]} onClick={() => hideColumn(key)}><Trash2 size={14} /></button>
                 </li>)}
               </ul>
-            </div>
+            </div>}
           </div>
         </section>}
       </div>
