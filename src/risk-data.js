@@ -21,9 +21,9 @@ export const columns = {
 }
 
 const aliases = {
-  name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo', 'nome da pessoa', 'cidadao', 'usuario', 'beneficiario', 'nome beneficiario', 'nome da cidada', 'nome da usuaria', 'nome da mulher', 'nome completo da paciente', 'nome da beneficiaria', 'cidada', 'usuaria', 'beneficiaria'],
-  cpf: ['cpf', 'entf cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
-  cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns', 'nr cns', 'cartao do sus', 'no cartao sus', 'numero do cartao nacional de saude', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
+  name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo', 'nome da pessoa', 'cidadao', 'usuario', 'beneficiario', 'nome beneficiario', 'nome da cidada', 'nome da usuaria', 'nome da mulher', 'nome completo da paciente', 'nome da beneficiaria', 'nome da pessoa atendida', 'nome da paciente atendida', 'nome civil', 'nome completo da cidada', 'cidada', 'usuaria', 'beneficiaria'],
+  cpf: ['cpf', 'entf cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf', 'cpf e cns', 'cns e cpf', 'cpf cns do cidadao', 'cpf cartao sus', 'documento cpf cns'],
+  cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns', 'nr cns', 'cartao do sus', 'no cartao sus', 'numero do cartao nacional de saude', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf', 'cpf e cns', 'cns e cpf', 'cpf cns do cidadao', 'cpf cartao sus', 'documento cpf cns'],
   birth: ['nascimento', 'data nascimento', 'data de nascimento', 'dt nascimento', 'dt nasc', 'data nasc', 'data de nasc', 'nasc', 'nascimento paciente'],
   unit: ['ubs', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade', 'nome do estabelecimento', 'unidade de atendimento', 'unidade de referencia', 'unidade basica de saude', 'unidade vinculada', 'nome cnes'],
   cnes: ['cnes', 'codigo cnes', 'numero cnes', 'cod cnes', 'cnes da unidade', 'cnes unidade', 'cnes do estabelecimento'],
@@ -209,23 +209,29 @@ function recordLocations(records, namedTeams, unitsByTeamNumber) {
 
 export function readRecords(rows, config, source) {
   const { header, mapping, date1904 } = config
-  return rows.slice(header + 1).flatMap(row => {
-    const get = key => row[mapping[key]]
+  return collectRecords(header + 1, rows.length, (row, column) => rows[row]?.[column], mapping, date1904, source)
+}
+
+export function collectRecords(start, end, cell, mapping, date1904, source) {
+  const records = []
+  for (let row = start; row < end; row++) {
+    const get = key => mapping[key] >= 0 ? cell(row, mapping[key]) : undefined
     const name = clean(get('name'))
     const cpf = identifier(get('cpf'), 11)
     const cns = identifier(get('cns'), 15)
-    if (!name && !cpf && !cns) return []
-    if (!cpf && !cns && /^(total( geral)?|subtotal|fim do relatorio)$/.test(normalize(name))) return []
+    if (!name && !cpf && !cns) continue
+    if (!cpf && !cns && /^(total( geral)?|subtotal|fim do relatorio)$/.test(normalize(name))) continue
     const area = clean(get('area'))
     const microarea = clean(get('microarea'))
-    return [{
+    records.push({
       name, cpf, cns, source, birth: birthDate(get('birth'), date1904),
       unit: canonicalUnit(get('unit'), get('cnes')),
       team: cleanTeam(get('team')) || (source === 'gdi' ? area : ''), area, microarea,
       activePregnancy: source === 'pregnancy' && activePregnancy(get, date1904),
       homeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => yes(get(key))),
-    }]
-  })
+    })
+  }
+  return records
 }
 
 const unique = items => [...new Set(items.filter(Boolean))]
@@ -249,7 +255,7 @@ export function consolidate(files, today) {
     if (!namedTeams.has(key)) namedTeams.set(key, team)
     else if (normalize(namedTeams.get(key)) !== normalize(team)) namedTeams.set(key, '')
   }
-  const parent = records.map((_, index) => index)
+  const parent = Int32Array.from(records, (_, index) => index)
   const first = new Map()
   function root(index) {
     while (parent[index] !== index) {
@@ -264,6 +270,7 @@ export function consolidate(files, today) {
       else first.set(key, index)
     }
   })
+  first.clear()
   const groups = new Map()
   records.forEach((record, index) => {
     const key = root(index)
@@ -271,7 +278,8 @@ export function consolidate(files, today) {
     groups.get(key).push(record)
   })
   const result = []
-  for (const group of groups.values()) {
+  for (const [groupKey, group] of groups) {
+    groups.delete(groupKey)
     const cpf = unique(group.map(record => record.cpf))
     const cns = unique(group.map(record => record.cns))
     const births = unique(group.map(record => record.birth))

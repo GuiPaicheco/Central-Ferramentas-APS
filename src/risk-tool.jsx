@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, 
 import { Brand } from './dashboard'
 import IndicatorChart from './risk-indicator-chart'
 import { summaryColumns, summaryColumnLabels } from './risk-report'
-import { sources, metrics, columns, findHeader, readRecords, consolidate, countMetrics, filterPatients, NO_UNIT_FILTER, localDate, display } from './risk-data'
+import { sources, metrics, columns, findHeader, collectRecords, consolidate, countMetrics, filterPatients, NO_UNIT_FILTER, localDate, display } from './risk-data'
 import './styles.css'
 import './risk.css'
 
@@ -38,14 +38,28 @@ async function loadImport(file, source) {
       data = new TextDecoder('windows-1252').decode(bytes)
     }
   }
-  const workbook = reader.read(data, { type: isText ? 'string' : 'array', raw: true, cellDates: true })
+  const workbook = reader.read(data, { type: isText ? 'string' : 'array', raw: true, cellDates: true, dense: true })
   const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904)
   let best = null
   for (const sheet of workbook.SheetNames) {
-    const rows = reader.utils.sheet_to_json(workbook.Sheets[sheet], { header: 1, defval: '', blankrows: true })
-    const header = findHeader(rows)
+    const worksheet = workbook.Sheets[sheet]
+    if (!worksheet['!ref']) continue
+    const range = reader.utils.decode_range(worksheet['!ref'])
+    const dense = Array.isArray(worksheet) ? worksheet : worksheet['!data']
+    const cell = dense
+      ? (row, column) => dense[row]?.[column]?.v
+      : (row, column) => worksheet[reader.utils.encode_cell({ r: row, c: column })]?.v
+
+    let header
+    for (let start = range.s.r; start <= range.e.r && !header; start += 60) {
+      const rows = Array.from({ length: Math.min(60, range.e.r - start + 1) }, (_, offset) =>
+        Array.from({ length: range.e.c - range.s.c + 1 }, (_, column) => cell(start + offset, range.s.c + column)))
+      const found = findHeader(rows)
+      if (found) header = { ...found, header: start + found.header }
+    }
     if (!header) continue
-    const records = readRecords(rows, { ...header, date1904 }, source)
+    const records = collectRecords(header.header + 1, range.e.r + 1,
+      (row, column) => cell(row, range.s.c + column), header.mapping, date1904, source)
     const candidate = { ...header, records }
     if (!best || Number(records.length > 0) > Number(best.records.length > 0) ||
         (Boolean(records.length) === Boolean(best.records.length) && header.score > best.score)) best = candidate
