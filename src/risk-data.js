@@ -17,7 +17,7 @@ export const metrics = {
 
 export const columns = {
   name: 'Paciente', cpf: 'CPF', cns: 'CNS', birth: 'Nascimento', age: 'Idade',
-  unit: 'UBS', team: 'Equipe', ...metrics, review: 'Vinculação',
+  unit: 'UBS', team: 'Equipe', area: 'Área', microarea: 'Microárea', ...metrics, review: 'Vinculação',
 }
 
 const aliases = {
@@ -28,6 +28,8 @@ const aliases = {
   unit: ['ubs', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade', 'nome do estabelecimento', 'unidade de atendimento', 'unidade de referencia', 'unidade basica de saude', 'unidade vinculada', 'nome cnes'],
   cnes: ['cnes', 'codigo cnes', 'numero cnes', 'cod cnes', 'cnes da unidade', 'cnes unidade', 'cnes do estabelecimento'],
   team: ['equipe', 'ine', 'nome equipe', 'nome da equipe', 'equipe de saude', 'equipe vinculada', 'equipe de referencia', 'nome equipe esf', 'codigo ine'],
+  area: ['area', 'codigo area', 'codigo da area', 'numero da area'],
+  microarea: ['microarea', 'micro area', 'codigo microarea', 'codigo da microarea', 'numero da microarea'],
   homeCare: ['domiciliado acamado', 'domiciliado ou acamado', 'domiciliado acamado indicador'],
   domiciled: ['domiciliado', 'domiciliada', 'paciente domiciliado', 'esta domiciliado', 'condicao domiciliado'],
   bedridden: ['acamado', 'acamada', 'paciente acamado', 'esta acamado', 'condicao acamado'],
@@ -154,6 +156,38 @@ function activePregnancy(get, date1904) {
   return Boolean(birthDate(get('pregnancyStart'), date1904) || /^\d{1,2}\s*(s|semana|semanas)\b/.test(normalize(get('gestationalAge'))))
 }
 
+function teamNumber(value) {
+  const match = clean(value).match(/^(?:ESF\s*0*(\d{1,3})(?=\s|$)|0*(\d{1,3})$)/i)
+  const number = Number(match?.[1] ?? match?.[2])
+  return number > 0 ? String(number).padStart(3, '0') : ''
+}
+
+function cleanTeam(value) {
+  const team = clean(value).replace(/\s+/g, ' ')
+  const named = team.match(/^ESF\s*(\d+)\s+(.+)$/i)
+  if (!named || !teamNumber(team)) return team
+  const name = named[2].replace(/\s+(?:[-–—(]\s*)?\d{5,}\)?$/, '').trim()
+  return `ESF ${teamNumber(team)} ${name.toLocaleUpperCase('pt-BR')}`
+}
+
+const teamKey = (unit, number) => JSON.stringify([unit, number])
+
+function recordLocations(records, namedTeams) {
+  const locations = records.map(record => {
+    const number = teamNumber(record.team)
+    const matchingUnits = unique(records
+      .filter(other => number && teamNumber(other.team) === number)
+      .map(other => other.unit))
+    const unit = record.unit || (matchingUnits.length === 1 ? matchingUnits[0] : '')
+    const knownTeam = unit && number && namedTeams.get(teamKey(unit, number))
+    const shortTeam = number && /^(?:ESF\s*)?\d+$/i.test(record.team)
+    const team = knownTeam || (shortTeam ? `ESF ${number}` : record.team)
+    return { unit, team }
+  })
+  return [...new Map(locations.filter(({ unit, team }) => unit || team)
+    .map(location => [JSON.stringify(location), location])).values()]
+}
+
 export function readRecords(rows, config, source) {
   const { header, mapping, date1904 } = config
   return rows.slice(header + 1).flatMap(row => {
@@ -163,9 +197,12 @@ export function readRecords(rows, config, source) {
     const cns = identifier(get('cns'), 15)
     if (!name && !cpf && !cns) return []
     if (!cpf && !cns && /^(total( geral)?|subtotal|fim do relatorio)$/.test(normalize(name))) return []
+    const area = clean(get('area'))
+    const microarea = clean(get('microarea'))
     return [{
       name, cpf, cns, source, birth: birthDate(get('birth'), date1904),
-      unit: canonicalUnit(get('unit'), get('cnes')), team: clean(get('team')),
+      unit: canonicalUnit(get('unit'), get('cnes')),
+      team: cleanTeam(get('team')) || (source === 'gdi' ? area : ''), area, microarea,
       activePregnancy: source === 'pregnancy' && activePregnancy(get, date1904),
       homeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => yes(get(key))),
     }]
@@ -180,6 +217,14 @@ function ageAt(birth, today) {
 
 export function consolidate(files, today) {
   const records = files.flatMap(file => file.records)
+  const namedTeams = new Map()
+  for (const { unit, team } of records) {
+    const number = teamNumber(team)
+    if (!unit || !number || !/^ESF \d{3} .+$/.test(team)) continue
+    const key = teamKey(unit, number)
+    if (!namedTeams.has(key)) namedTeams.set(key, team)
+    else if (normalize(namedTeams.get(key)) !== normalize(team)) namedTeams.set(key, '')
+  }
   const parent = records.map((_, index) => index)
   const first = new Map()
   function root(index) {
@@ -210,9 +255,8 @@ export function consolidate(files, today) {
     for (const entries of conflict ? group.map(record => [record]) : [group]) {
       const ordered = [...entries].sort((a, b) => Number(b.source === 'gdi') - Number(a.source === 'gdi'))
       const pick = key => ordered.find(record => record[key])?.[key] ?? ''
-      const row = Object.fromEntries(['name', 'cpf', 'cns', 'birth'].map(key => [key, pick(key)]))
-      const locations = [...new Map(ordered.filter(record => record.unit || record.team)
-        .map(({ unit, team }) => [JSON.stringify([unit, team]), { unit, team }])).values()]
+      const row = Object.fromEntries(['name', 'cpf', 'cns', 'birth', 'area', 'microarea'].map(key => [key, pick(key)]))
+      const locations = recordLocations(ordered, namedTeams)
       const memberships = new Set(entries.map(record => record.source))
       row.unit = unique(locations.map(location => location.unit)).join(' / ')
       row.team = unique(locations.map(location => location.team)).join(' / ')
