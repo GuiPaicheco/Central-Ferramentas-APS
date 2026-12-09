@@ -9,6 +9,8 @@ const defaultColumns = Object.keys(columns)
 const pageSize = 50
 const isFileDrag = event => event.dataTransfer.types.includes('Files')
 const number = new Intl.NumberFormat('pt-BR')
+const percent = new Intl.NumberFormat('pt-BR', { style: 'percent', maximumFractionDigits: 1 })
+const shareLabel = (count, total) => total ? percent.format(count / total) : '—'
 const dateTime = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
 })
@@ -70,6 +72,7 @@ export default function RiskTool() {
   const [importProgress, setImportProgress] = useState(null)
   const [failedImports, setFailedImports] = useState([])
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [chartType, setChartType] = useState('bars')
   const [error, setError] = useState('')
   const [columnOrder, setColumnOrder] = useState(defaultColumns)
   const [sort, setSort] = useState({ key: 'name', direction: 1 })
@@ -105,7 +108,7 @@ export default function RiskTool() {
   }), [filtered, sortKey, sort.direction])
   const counts = useMemo(() => countMetrics(filtered, files), [filtered, files])
   const availableMetrics = Object.entries(metrics).filter(([key]) => counts[key] !== null)
-  const maxMetric = Math.max(1, ...availableMetrics.map(([key]) => counts[key]))
+  const identifiedTotal = filtered.filter(row => !row.identityReview).length
   const unassignedCount = filtered.filter(row => !row.unit).length
   const review = filtered.filter(row => row.identityReview).length
   const birthReview = filtered.filter(row => row.review && !row.identityReview).length
@@ -277,7 +280,7 @@ export default function RiskTool() {
           </fieldset>}
           {files.length > 0 && <section className="mb-4" aria-labelledby="risk-indicators-title">
             <h3 id="risk-indicators-title">Indicadores do recorte</h3>
-            <p className="risk-muted mb-3">Contagens por paciente identificado. Os grupos podem se sobrepor.</p>
+            <p className="risk-muted mb-3">{number.format(identifiedTotal)} pessoas identificadas no recorte. Os percentuais usam esse total como base, e uma pessoa pode aparecer em mais de um grupo.</p>
             {!unit && unassignedCount > 0 && <p className="risk-muted mb-3">
               Este recorte inclui {number.format(unassignedCount)} {unassignedCount === 1 ? 'registro sem UBS informada' : 'registros sem UBS informada'}.
               Esses registros ficam disponíveis no filtro “Sem UBS informada”.
@@ -285,21 +288,29 @@ export default function RiskTool() {
             <div className="risk-metrics" aria-live="polite">
               {availableMetrics.map(([key, label]) => <div key={key} className="risk-panel risk-metric">
                 <strong>{number.format(counts[key])}</strong><span>{label}</span>
+                <small>{shareLabel(counts[key], identifiedTotal)} do total</small>
                 {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{activePregnancy} com gestação ativa indicada</small>}
                 {key === 'women' && unknownAge > 0 && <small>{unknownAge} registro(s) sem nascimento válido</small>}
               </div>)}
             </div>
             <figure className="risk-chart" aria-labelledby="risk-chart-title">
               <figcaption id="risk-chart-title">Comparação dos indicadores</figcaption>
+              <label className="risk-chart-control">Tipo de gráfico
+                <select value={chartType} onChange={event => setChartType(event.target.value)}>
+                  <option value="bars">Barras horizontais</option>
+                  <option value="dots">Pontos</option>
+                </select>
+              </label>
               <ul className="risk-chart-bars">
                 {availableMetrics.map(([key, label]) => <li key={key}>
                   <span className="risk-chart-label">{label}</span>
-                  <span className="risk-chart-count">{number.format(counts[key])}</span>
-                  <span className="risk-chart-track" aria-hidden="true">
-                    <span style={{ width: `${100 * counts[key] / maxMetric}%` }} />
+                  <span className="risk-chart-count">{number.format(counts[key])} · {shareLabel(counts[key], identifiedTotal)}</span>
+                  <span className="risk-chart-track" data-chart={chartType} aria-hidden="true">
+                    {identifiedTotal > 0 && <span style={{ '--share': `${100 * counts[key] / identifiedTotal}%` }} />}
                   </span>
                 </li>)}
               </ul>
+              <div className="risk-chart-scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
             </figure>
           </section>}
           {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
