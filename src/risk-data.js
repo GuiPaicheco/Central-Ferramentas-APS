@@ -286,13 +286,13 @@ export function consolidate(files, today) {
   return result
 }
 
-export function countMetrics(rows, files) {
+export function countMetrics(rows, files, { includePending = false } = {}) {
   const available = new Set(files.map(file => file.source))
   const counts = Object.fromEntries(Object.keys(metrics).map(key => [
     key, (key === 'homeCare' ? files.some(file => file.hasHomeCare) : available.has(key)) ? 0 : null,
   ]))
   rows.forEach(row => {
-    if (row.identityReview) return
+    if (row.identityReview && !includePending) return
     for (const key of Object.keys(metrics)) if (row[key] && counts[key] !== null) counts[key]++
   })
   return counts
