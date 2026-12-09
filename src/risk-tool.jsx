@@ -108,7 +108,11 @@ export default function RiskTool() {
   }), [filtered, sortKey, sort.direction])
   const counts = useMemo(() => countMetrics(filtered, files), [filtered, files])
   const availableMetrics = Object.entries(metrics).filter(([key]) => counts[key] !== null)
-  const identifiedTotal = filtered.filter(row => !row.identityReview).length
+  const usesGdiBase = counts.gdi !== null
+  const percentBase = usesGdiBase ? counts.gdi : filtered.filter(row => !row.identityReview).length
+  const percentCounts = useMemo(() => usesGdiBase
+    ? countMetrics(filtered.filter(row => row.gdi), files) : counts,
+  [usesGdiBase, filtered, files, counts])
   const unassignedCount = filtered.filter(row => !row.unit).length
   const review = filtered.filter(row => row.identityReview).length
   const birthReview = filtered.filter(row => row.review && !row.identityReview).length
@@ -280,7 +284,11 @@ export default function RiskTool() {
           </fieldset>}
           {files.length > 0 && <section className="mb-4" aria-labelledby="risk-indicators-title">
             <h3 id="risk-indicators-title">Indicadores do recorte</h3>
-            <p className="risk-muted mb-3">{number.format(identifiedTotal)} pessoas identificadas no recorte. Os percentuais usam esse total como base, e uma pessoa pode aparecer em mais de um grupo.</p>
+            <p className="risk-muted mb-3">
+              Base dos percentuais: {number.format(percentBase)} {usesGdiBase ? 'pessoas cadastradas no GDI' : 'pessoas identificadas nas planilhas'} no recorte.
+              {usesGdiBase && ' Os totais incluem as demais fontes. Os percentuais consideram apenas pessoas cadastradas no GDI.'}
+              {' Uma pessoa pode aparecer em mais de um grupo.'}
+            </p>
             {!unit && unassignedCount > 0 && <p className="risk-muted mb-3">
               Este recorte inclui {number.format(unassignedCount)} {unassignedCount === 1 ? 'registro sem UBS informada' : 'registros sem UBS informada'}.
               Esses registros ficam disponíveis no filtro “Sem UBS informada”.
@@ -288,7 +296,7 @@ export default function RiskTool() {
             <div className="risk-metrics" aria-live="polite">
               {availableMetrics.map(([key, label]) => <div key={key} className="risk-panel risk-metric">
                 <strong>{number.format(counts[key])}</strong><span>{label}</span>
-                <small>{shareLabel(counts[key], identifiedTotal)} do total</small>
+                <small>{shareLabel(percentCounts[key], percentBase)} do total</small>
                 {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{activePregnancy} com gestação ativa indicada</small>}
                 {key === 'women' && unknownAge > 0 && <small>{unknownAge} registro(s) sem nascimento válido</small>}
               </div>)}
@@ -304,9 +312,9 @@ export default function RiskTool() {
               <ul className="risk-chart-bars">
                 {availableMetrics.map(([key, label]) => <li key={key}>
                   <span className="risk-chart-label">{label}</span>
-                  <span className="risk-chart-count">{number.format(counts[key])} · {shareLabel(counts[key], identifiedTotal)}</span>
+                  <span className="risk-chart-count">{number.format(counts[key])} · {shareLabel(percentCounts[key], percentBase)}</span>
                   <span className="risk-chart-track" data-chart={chartType} aria-hidden="true">
-                    {identifiedTotal > 0 && <span style={{ '--share': `${100 * counts[key] / identifiedTotal}%` }} />}
+                    {percentBase > 0 && <span style={{ '--share': `${100 * percentCounts[key] / percentBase}%` }} />}
                   </span>
                 </li>)}
               </ul>
