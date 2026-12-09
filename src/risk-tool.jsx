@@ -222,6 +222,17 @@ export default function RiskTool() {
                 onClick={() => { setConditions([]); setPage(0) }}>Limpar condições</button>}
             </div>
           </fieldset>}
+          {files.length > 0 && <section className="mb-4" aria-labelledby="risk-indicators-title">
+            <h3 id="risk-indicators-title">Indicadores do recorte</h3>
+            <p className="risk-muted mb-3">Contagens por paciente identificado. Os grupos podem se sobrepor.</p>
+            <div className="risk-metrics" aria-live="polite">
+              {Object.entries(metrics).filter(([key]) => counts[key] !== null).map(([key, label]) => <div key={key} className="risk-panel risk-metric">
+                <strong>{number.format(counts[key])}</strong><span>{label}</span>
+                {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{activePregnancy} com gestação ativa indicada</small>}
+                {key === 'women' && unknownAge > 0 && <small>{unknownAge} registro(s) sem nascimento válido</small>}
+              </div>)}
+            </div>
+          </section>}
           {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
             <label>Ordenar por<select value={sortKey} onChange={event => { setSort({ ...sort, key: event.target.value }); setPage(0) }}>
               {visible.map(key => <option key={key} value={key}>{columns[key]}</option>)}
@@ -248,20 +259,7 @@ export default function RiskTool() {
             <span>Página {current + 1} de {pages}</span>
             <button className="risk-button" disabled={current + 1 === pages} onClick={() => setPage(current + 1)}>Próxima</button>
           </div>}
-          {files.length > 0 && <>
-            {files.length === 1 && <p className="risk-muted">Importe outra planilha para cruzar os registros por CPF ou CNS.</p>}
-            <details className="risk-column-settings">
-              <summary>Indicadores do recorte</summary>
-              <p className="risk-muted mb-3">Contagens por paciente identificado. Os grupos podem se sobrepor.</p>
-              <div className="risk-metrics" aria-live="polite">
-                {Object.entries(metrics).filter(([key]) => counts[key] !== null).map(([key, label]) => <div key={key} className="risk-panel risk-metric">
-                  <strong>{number.format(counts[key])}</strong><span>{label}</span>
-                  {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{activePregnancy} com gestação ativa indicada</small>}
-                  {key === 'women' && unknownAge > 0 && <small>{unknownAge} registro(s) sem nascimento válido</small>}
-                </div>)}
-              </div>
-            </details>
-          </>}
+          {files.length === 1 && <p className="risk-muted">Importe outra planilha para cruzar os registros por CPF ou CNS.</p>}
         </section>
         {files.length > 0 && <section className="risk-panel risk-settings" aria-labelledby="settings-title">
           <div className="risk-heading">
