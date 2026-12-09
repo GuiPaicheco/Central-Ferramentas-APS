@@ -14,7 +14,7 @@ As entradas de demonstração ficam em `src/tools.js`. Para publicar uma ferrame
 
 ## Vercel
 
-Importe o repositório, selecione o preset Vite e configure `home` como branch de produção. O comando de build é `npm run build` e a saída é `dist`.
+Importe o repositório, selecione o preset Vite e configure `main` como branch de produção. O comando de build é `npm run build` e a saída é `dist`.
 
 
 Site publicado: https://dapsbetim.vercel.app
