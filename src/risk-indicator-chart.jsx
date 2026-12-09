@@ -174,7 +174,6 @@ function Slope({ snapshots, items }) {
 
 export default function IndicatorChart({ metrics, counts, total, detail, scopeKey, today, history, setHistory }) {
   const [type, setType] = useState('bars')
-  const [date, setDate] = useState(today)
   const [indicator, setIndicator] = useState('')
   const [lower, setLower] = useState('')
   const [upper, setUpper] = useState('')
@@ -194,7 +193,8 @@ export default function IndicatorChart({ metrics, counts, total, detail, scopeKe
     Number.isFinite(range[1]) && range[0] >= 0 && selectedValue != null && range[0] <= selectedValue && range[1] >= selectedValue)
   function saveSnapshot(event) {
     event.preventDefault()
-    if (!validRange || !date || !total) return
+    const date = new FormData(event.currentTarget).get('referenceDate')
+    if (typeof date !== 'string' || !validRange || !date || !total) return
     setHistory(previous => {
       const old = previous.find(s => s.date === date && s.scopeKey === scopeKey)
       const ranges = Object.fromEntries(Object.entries(old?.ranges ?? {}).filter(([key]) =>
@@ -217,7 +217,7 @@ export default function IndicatorChart({ metrics, counts, total, detail, scopeKe
       <p className="risk-muted">Registre o recorte de cada data usando os mesmos filtros. As datas ficam disponíveis nesta sessão.</p>
       <form className="risk-chart-snapshot" onSubmit={saveSnapshot}>
         <div className="risk-fields risk-chart-fields">
-          <label>Data de referência<input type="date" value={date} required onChange={event => setDate(event.target.value)} /></label>
+          <label>Data de referência<input type="date" name="referenceDate" defaultValue={today} required /></label>
           {type === 'ribbon' && <>
             <label>Indicador<select value={selected ?? ''} onChange={event => { setIndicator(event.target.value); setLower(''); setUpper('') }}>
               {seriesOptions.map(item => <option key={item.key} value={item.key}>{item.label}</option>)}
@@ -228,7 +228,7 @@ export default function IndicatorChart({ metrics, counts, total, detail, scopeKe
         </div>
         {type === 'ribbon' && <p className="risk-muted">Os limites são opcionais e devem abranger o percentual observado do indicador.</p>}
         {!validRange && <p className="risk-muted">Preencha os dois limites e confira se o percentual atual está entre eles.</p>}
-        <button className="risk-button" type="submit" disabled={!total || !validRange || !date}>Registrar recorte da data</button>
+        <button className="risk-button" type="submit" disabled={!total || !validRange}>Registrar recorte da data</button>
         {feedback?.scopeKey === scopeKey && <p className="risk-muted" role="status">{feedback.text}</p>}
         {snapshots.length > 0 && <div className="risk-chart-dates">
           {snapshots.map(snapshot => <button key={snapshot.date} type="button" className="risk-button"
