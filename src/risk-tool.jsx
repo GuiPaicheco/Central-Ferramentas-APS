@@ -100,6 +100,8 @@ export default function RiskTool() {
     return sort.direction * collator.compare(left, right)
   }), [filtered, sortKey, sort.direction])
   const counts = useMemo(() => countMetrics(filtered, files), [filtered, files])
+  const availableMetrics = Object.entries(metrics).filter(([key]) => counts[key] !== null)
+  const maxMetric = Math.max(1, ...availableMetrics.map(([key]) => counts[key]))
   const review = filtered.filter(row => row.review).length
   const unknownAge = filtered.filter(row => row.womenUnknownAge).length
   const activePregnancy = filtered.filter(row => !row.review && row.activePregnancy).length
@@ -271,12 +273,24 @@ export default function RiskTool() {
             <h3 id="risk-indicators-title">Indicadores do recorte</h3>
             <p className="risk-muted mb-3">Contagens por paciente identificado. Os grupos podem se sobrepor.</p>
             <div className="risk-metrics" aria-live="polite">
-              {Object.entries(metrics).filter(([key]) => counts[key] !== null).map(([key, label]) => <div key={key} className="risk-panel risk-metric">
+              {availableMetrics.map(([key, label]) => <div key={key} className="risk-panel risk-metric">
                 <strong>{number.format(counts[key])}</strong><span>{label}</span>
                 {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{activePregnancy} com gestação ativa indicada</small>}
                 {key === 'women' && unknownAge > 0 && <small>{unknownAge} registro(s) sem nascimento válido</small>}
               </div>)}
             </div>
+            <figure className="risk-chart" aria-labelledby="risk-chart-title">
+              <figcaption id="risk-chart-title">Comparação dos indicadores</figcaption>
+              <ul className="risk-chart-bars">
+                {availableMetrics.map(([key, label]) => <li key={key}>
+                  <span className="risk-chart-label">{label}</span>
+                  <span className="risk-chart-count">{number.format(counts[key])}</span>
+                  <span className="risk-chart-track" aria-hidden="true">
+                    <span style={{ width: `${100 * counts[key] / maxMetric}%` }} />
+                  </span>
+                </li>)}
+              </ul>
+            </figure>
           </section>}
           {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
             <label>Ordenar por<select value={sortKey} onChange={event => { setSort({ ...sort, key: event.target.value }); setPage(0) }}>
