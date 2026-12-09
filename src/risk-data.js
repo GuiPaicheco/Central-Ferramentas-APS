@@ -89,15 +89,19 @@ const unitsByCnes = new Map([
 const unitNameKey = value => normalize(value).replace(/^(ubs|unidade basica de saude) /, '')
 const unitsByName = new Map([...unitsByCnes.values()].map(name => [unitNameKey(name), name]))
 
-function knownUnit(value) {
+const unitNamesByLength = [...unitsByName.keys()].sort((a, b) => b.length - a.length)
+
+function unitFromCnes(value) {
   const input = clean(value)
   const code = input.match(/^(?:CNES\s*[:\-]?\s*)?(\d{1,7})(?:[.,]0+)?$/i)?.[1]
-  if (code) return unitsByCnes.get(code.padStart(7, '0'))
-  return unitsByName.get(unitNameKey(input))
+  return code ? unitsByCnes.get(code.padStart(7, '0')) : undefined
 }
 
 function canonicalUnit(unit, cnes) {
-  return knownUnit(unit) ?? knownUnit(cnes) ?? (clean(unit) || clean(cnes))
+  const name = unitNameKey(unit)
+  const longName = unitNamesByLength.find(key => name.startsWith(key + ' '))
+  return unitFromCnes(cnes) ?? unitFromCnes(unit) ?? unitsByName.get(name) ??
+    unitsByName.get(longName) ?? (clean(unit) || clean(cnes))
 }
 
 export function findHeader(rows) {
