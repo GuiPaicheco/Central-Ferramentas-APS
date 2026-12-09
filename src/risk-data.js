@@ -31,6 +31,10 @@ const aliases = {
   domiciled: ['domiciliado', 'domiciliada', 'paciente domiciliado', 'esta domiciliado', 'condicao domiciliado'],
   bedridden: ['acamado', 'acamada', 'paciente acamado', 'esta acamado', 'condicao acamado'],
   pregnant: ['gestante', 'gestacao', 'esta gestante', 'gravida'],
+  postpartum: ['e puerpera', 'puerpera', 'esta puerpera'],
+  pregnancyStart: ['dum', 'data da ultima menstruacao'],
+  gestationalAge: ['idade gestacional', 'idade gestacional semanas e dias'],
+  pregnancyOutcome: ['data de desfecho', 'data do desfecho', 'desfecho gestacional'],
 }
 
 const clean = value => String(value ?? '').trim()
@@ -80,6 +84,13 @@ function birthDate(value, date1904) {
 
 const yes = value => ['1', 'sim', 's', 'true', 'verdadeiro', 'x'].includes(normalize(value))
 
+function activePregnancy(get, date1904) {
+  if (yes(get('postpartum')) || birthDate(get('pregnancyOutcome'), date1904)) return false
+  const status = normalize(get('pregnant'))
+  if (status) return yes(status)
+  return Boolean(birthDate(get('pregnancyStart'), date1904) || /^\d{1,2}\s*(s|semana|semanas)\b/.test(normalize(get('gestationalAge'))))
+}
+
 export function readRecords(rows, config, source) {
   const { header, mapping, date1904 } = config
   return rows.slice(header + 1).flatMap(row => {
@@ -92,7 +103,7 @@ export function readRecords(rows, config, source) {
     return [{
       name, cpf, cns, source, birth: birthDate(get('birth'), date1904),
       unit: clean(get('unit')), team: clean(get('team')),
-      activePregnancy: yes(get('pregnant')),
+      activePregnancy: source === 'pregnancy' && activePregnancy(get, date1904),
       homeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => yes(get(key))),
     }]
   })
