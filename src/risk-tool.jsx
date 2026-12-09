@@ -106,23 +106,17 @@ export default function RiskTool() {
     if (!left || !right) return Number(!left) - Number(!right)
     return sort.direction * collator.compare(left, right)
   }), [filtered, sortKey, sort.direction])
-  const counts = useMemo(() => countMetrics(filtered, files), [filtered, files])
+  const counts = useMemo(() => countMetrics(filtered, files, { unit, team }), [filtered, files, unit, team])
   const availableMetrics = Object.entries(metrics).filter(([key]) => counts[key] !== null)
   const usesGdiBase = counts.gdi !== null
-  const percentBase = usesGdiBase ? counts.gdi : filtered.filter(row => !row.identityReview).length
-  const percentCounts = useMemo(() => usesGdiBase
-    ? countMetrics(filtered.filter(row => row.gdi), files) : counts,
-  [usesGdiBase, filtered, files, counts])
-  const unassignedCount = filtered.filter(row => !row.unit).length
-  const pendingRows = filtered.filter(row => row.identityReview)
-  const pendingCounts = countMetrics(pendingRows, files, { includePending: true })
-  const review = pendingRows.length
+  const percentBase = usesGdiBase ? counts.gdi : filtered.length
+  const highestShare = percentBase ? Math.max(0, ...availableMetrics.map(([key]) => counts[key] / percentBase)) : 0
+  const chartScale = Math.max(1, Math.ceil(highestShare * 2) / 2)
+  const review = filtered.filter(row => row.identityReview).length
   const percentageDetail = key => percentBase
-    ? `${number.format(percentCounts[key])} de ${number.format(percentBase)} ${usesGdiBase ? 'cadastrados no GDI' : 'identificados'}`
-    : 'Sem pessoas na base do percentual'
+    ? `${number.format(counts[key])} de ${number.format(percentBase)} ${usesGdiBase ? 'cadastros no GDI' : 'registros consolidados'}`
+    : 'Sem registros na base do percentual'
   const birthReview = filtered.filter(row => row.review && !row.identityReview).length
-  const unknownAge = filtered.filter(row => row.womenUnknownAge).length
-  const activePregnancy = filtered.filter(row => !row.identityReview && row.activePregnancy).length
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
   const current = Math.min(page, pages - 1)
   const selectedLocations = filtered.flatMap(row => row.locations)
@@ -272,7 +266,7 @@ export default function RiskTool() {
           : 'Processando planilha…'}</p>}
         <section className="risk-panel risk-preview" aria-labelledby="table-title">
           <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
-            <p className="risk-muted" aria-live="polite">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}{birthReview ? ' · ' + number.format(birthReview) + ' com nascimento divergente' : ''}.</p>
+            <p className="risk-muted" aria-live="polite">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar' : ''}{birthReview ? ' · ' + number.format(birthReview) + ' com nascimento divergente' : ''}.</p>
           </div>{rows.length > 0 && <Territory locations={locations} unassignedLocations={unassignedLocations} hasUnassigned={unassigned.length > 0} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
           {conditionOptions.length > 0 && <fieldset className="risk-condition-filter">
             <legend>Filtrar por condição ou grupo</legend>
@@ -290,7 +284,7 @@ export default function RiskTool() {
           {files.length > 0 && <section className="mb-4" aria-labelledby="risk-indicators-title">
             <h3 id="risk-indicators-title">Indicadores do recorte</h3>
             <p className="risk-muted mb-3">
-              Base dos percentuais: {number.format(percentBase)} {usesGdiBase ? 'pessoas cadastradas no GDI' : 'pessoas identificadas nas planilhas'} no recorte.
+              Base dos percentuais: {number.format(percentBase)} {usesGdiBase ? 'cadastros no GDI' : 'registros na prévia consolidada'} no recorte.
               {usesGdiBase && ' As contagens de identificados incluem todas as fontes. Os percentuais consideram apenas o cruzamento com o GDI.'}
               {' Uma pessoa pode aparecer em mais de um grupo.'}
             </p>
@@ -301,13 +295,8 @@ export default function RiskTool() {
             <div className="risk-metrics" aria-live="polite">
               {availableMetrics.map(([key, label]) => <div key={key} className="risk-panel risk-metric">
                 <strong>{number.format(counts[key])}</strong><span>{label}</span>
-                {pendingCounts[key] > 0 && <small>Identificados</small>}
-                <small>{shareLabel(percentCounts[key], percentBase)} · {percentageDetail(key)}</small>
-                {pendingCounts[key] > 0 && <small>
-                  {number.format(counts[key] + pendingCounts[key])} registros no recorte, incluindo {number.format(pendingCounts[key])} para revisão
-                </small>}
-                {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{activePregnancy} com gestação ativa indicada</small>}
-                {key === 'women' && unknownAge > 0 && <small>{unknownAge} registro(s) sem nascimento válido</small>}
+                <small>{shareLabel(counts[key], percentBase)} · {percentageDetail(key)}</small>
+                {key === 'pregnancy' && files.some(file => file.hasPregnancy) && <small>{counts.activePregnancy} com gestação ativa indicada</small>}
               </div>)}
             </div>
             <figure className="risk-chart" aria-labelledby="risk-chart-title">
@@ -321,13 +310,13 @@ export default function RiskTool() {
               <ul className="risk-chart-bars">
                 {availableMetrics.map(([key, label]) => <li key={key}>
                   <span className="risk-chart-label">{label}</span>
-                  <span className="risk-chart-count" title={percentageDetail(key)}>{number.format(percentCounts[key])} · {shareLabel(percentCounts[key], percentBase)}</span>
+                  <span className="risk-chart-count" title={percentageDetail(key)}>{number.format(counts[key])} · {shareLabel(counts[key], percentBase)}</span>
                   <span className="risk-chart-track" data-chart={chartType} aria-hidden="true">
-                    {percentBase > 0 && <span style={{ '--share': `${100 * percentCounts[key] / percentBase}%` }} />}
+                    {percentBase > 0 && <span style={{ '--share': `${100 * counts[key] / (percentBase * chartScale)}%` }} />}
                   </span>
                 </li>)}
               </ul>
-              <div className="risk-chart-scale" aria-hidden="true"><span>0%</span><span>50%</span><span>100%</span></div>
+              <div className="risk-chart-scale" aria-hidden="true"><span>0%</span><span>{percent.format(chartScale / 2)}</span><span>{percent.format(chartScale)}</span></div>
             </figure>
           </section>}
           {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">

@@ -11,7 +11,7 @@ export const sources = {
 export const metrics = {
   gdi: 'Cadastrados', seniors: 'Idosos', children: 'Crianças',
   pregnancy: 'Gestantes / puérperas', hypertension: 'HAS',
-  diabetes: 'Diabéticos', women: 'Mulheres de 25 a 64 anos',
+  diabetes: 'Diabéticos', women: 'Mulheres no relatório de prevenção',
   homeCare: 'Domiciliados / acamados',
 }
 
@@ -173,7 +173,7 @@ function cleanTeam(value) {
 const teamKey = (unit, number) => JSON.stringify([unit, number])
 
 function recordLocations(records, namedTeams, unitsByTeamNumber) {
-  const locations = records.map(record => {
+  return records.map(record => {
     const number = teamNumber(record.team)
     const matchingUnits = unique(records
       .filter(other => number && teamNumber(other.team) === number)
@@ -188,8 +188,6 @@ function recordLocations(records, namedTeams, unitsByTeamNumber) {
     const team = knownTeam || (shortTeam ? `ESF ${number}` : record.team)
     return { unit, team }
   })
-  return [...new Map(locations.filter(({ unit, team }) => unit || team)
-    .map(location => [JSON.stringify(location), location])).values()]
 }
 
 export function readRecords(rows, config, source) {
@@ -265,7 +263,21 @@ export function consolidate(files, today) {
       const ordered = [...entries].sort((a, b) => Number(b.source === 'gdi') - Number(a.source === 'gdi'))
       const pick = key => ordered.find(record => record[key])?.[key] ?? ''
       const row = Object.fromEntries(['name', 'cpf', 'cns', 'birth', 'area', 'microarea'].map(key => [key, pick(key)]))
-      const locations = recordLocations(ordered, namedTeams, unitsByTeamNumber)
+      const sourceLocations = recordLocations(ordered, namedTeams, unitsByTeamNumber)
+      const locations = [...new Map(sourceLocations.filter(({ unit, team }) => unit || team)
+        .map(location => [JSON.stringify(location), location])).values()]
+      row.sourceRecords = ordered.map((record, index) => {
+        const { unit, team } = sourceLocations[index]
+        const candidates = locations.filter(location =>
+          (!unit || unit === location.unit) && (!team || team === location.team))
+        const units = unique(candidates.map(location => location.unit))
+        const teams = unique(candidates.map(location => location.team))
+        return {
+          source: record.source, activePregnancy: record.activePregnancy,
+          unit: unit || (units.length === 1 ? units[0] : ''),
+          team: team || (teams.length === 1 ? teams[0] : ''),
+        }
+      })
       const memberships = new Set(entries.map(record => record.source))
       row.unit = unique(locations.map(location => location.unit)).join(' / ')
       row.team = unique(locations.map(location => location.team)).join(' / ')
@@ -276,8 +288,6 @@ export function consolidate(files, today) {
       row.review = row.identityReview || (birthConflict ? 'Nascimento divergente' : '')
       for (const key of Object.keys(sources)) row[key] = memberships.has(key)
       row.age = ageAt(row.birth, today)
-      row.women = row.women && row.age !== null && row.age >= 25 && row.age <= 64
-      row.womenUnknownAge = memberships.has('women') && row.age === null
       row.activePregnancy = entries.some(record => record.source === 'pregnancy' && record.activePregnancy)
       row.homeCare = entries.some(record => record.homeCare)
       result.push(row)
@@ -286,15 +296,23 @@ export function consolidate(files, today) {
   return result
 }
 
-export function countMetrics(rows, files, { includePending = false } = {}) {
+export function countMetrics(rows, files, { unit = '', team = '' } = {}) {
   const available = new Set(files.map(file => file.source))
   const counts = Object.fromEntries(Object.keys(metrics).map(key => [
     key, (key === 'homeCare' ? files.some(file => file.hasHomeCare) : available.has(key)) ? 0 : null,
   ]))
-  rows.forEach(row => {
-    if (row.identityReview && !includePending) return
-    for (const key of Object.keys(metrics)) if (row[key] && counts[key] !== null) counts[key]++
-  })
+  counts.activePregnancy = 0
+  const matchesScope = record =>
+    (unit === NO_UNIT_FILTER ? !record.unit : !unit || record.unit === unit) &&
+    (!team || record.team === team)
+  for (const row of rows) {
+    for (const record of row.sourceRecords) {
+      if (!matchesScope(record)) continue
+      if (counts[record.source] !== null) counts[record.source]++
+      if (record.source === 'pregnancy' && record.activePregnancy) counts.activePregnancy++
+    }
+    if (row.homeCare && counts.homeCare !== null) counts.homeCare++
+  }
   return counts
 }
 
