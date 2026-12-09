@@ -7,6 +7,7 @@ import './risk.css'
 
 const defaultColumns = Object.keys(columns)
 const pageSize = 50
+const isFileDrag = event => event.dataTransfer.types.includes('Files')
 const number = new Intl.NumberFormat('pt-BR')
 const dateTime = new Intl.DateTimeFormat('pt-BR', {
   dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo',
@@ -63,6 +64,7 @@ function Territory({ locations, unit, team, setUnit, setTeam }) {
 export default function RiskTool() {
   const [files, setFiles] = useState([])
   const [busy, setBusy] = useState(false)
+  const [dropSource, setDropSource] = useState(null)
   const [importProgress, setImportProgress] = useState(null)
   const [failedImports, setFailedImports] = useState([])
   const [settingsOpen, setSettingsOpen] = useState(false)
@@ -187,7 +189,12 @@ export default function RiskTool() {
         <a className="inline-flex items-center gap-2 text-sm font-semibold text-blue-950" href="/#catalogo"><ArrowLeft size={16} /> Voltar à Central</a>
       </div>
     </header>
-    <main className="risk-tool">
+    <main className="risk-tool" onDragOver={event => {
+      if (isFileDrag(event) && !event.defaultPrevented) {
+        event.preventDefault()
+        event.dataTransfer.dropEffect = 'none'
+      }
+    }} onDrop={event => { if (isFileDrag(event)) event.preventDefault() }}>
       <section className="hero risk-hero text-white">
         <div className="shell">
           <p className="text-sm font-semibold text-blue-100">Sistemas Internos · Perfil de risco por UBS</p>
@@ -199,12 +206,30 @@ export default function RiskTool() {
         <section className="risk-panel risk-import-panel" aria-labelledby="import-title">
           <div className="risk-heading">
             <div><h2 id="import-title"><Upload size={20} /> Importar planilhas</h2>
-              <p className="risk-muted">Selecione um ou vários arquivos da mesma fonte de uma vez. Formatos aceitos: XLSX, XLS, CSV, TSV e ODS.</p></div>
+              <p className="risk-muted">Arraste os arquivos para a fonte correspondente ou clique para selecionar. Formatos aceitos: XLSX, XLS, CSV, TSV e ODS.</p></div>
             <a className="risk-source" href="http://sigss.betim.mg.gov.br/statistical-monitoring/new-finance" target="_blank" rel="noreferrer">Painel de Monitoramento ↗</a>
           </div>
           <div className="risk-imports">
             {Object.entries(sources).map(([key, label]) => <div key={key} className="risk-import">
-              <label className="risk-file-pick">
+              <label className="risk-file-pick" data-drag-over={dropSource === key && !busy ? 'true' : undefined}
+                onDragOver={event => {
+                  if (!isFileDrag(event)) return
+                  event.preventDefault()
+                  event.dataTransfer.dropEffect = busy ? 'none' : 'copy'
+                  if (!busy) setDropSource(key)
+                }}
+                onDragLeave={event => {
+                  if (!event.currentTarget.contains(event.relatedTarget)) {
+                    setDropSource(current => current === key ? null : current)
+                  }
+                }}
+                onDrop={event => {
+                  if (!isFileDrag(event)) return
+                  event.preventDefault()
+                  setDropSource(null)
+                  const selection = Array.from(event.dataTransfer.files)
+                  if (!busy && selection.length) importFiles(selection, key)
+                }}>
                 <FileSpreadsheet size={17} aria-hidden="true" /><span>{label}</span>
                 <input type="file" multiple className="sr-only" disabled={busy} accept=".xlsx,.xls,.csv,.tsv,.ods" aria-label={'Importar ' + label}
                   onChange={event => { const selection = Array.from(event.target.files ?? []); event.target.value = ''; if (selection.length) importFiles(selection, key) }} />
