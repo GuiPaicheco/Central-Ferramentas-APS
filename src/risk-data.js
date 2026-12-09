@@ -172,15 +172,19 @@ function cleanTeam(value) {
 
 const teamKey = (unit, number) => JSON.stringify([unit, number])
 
-function recordLocations(records, namedTeams) {
+function recordLocations(records, namedTeams, unitsByTeamNumber) {
   const locations = records.map(record => {
     const number = teamNumber(record.team)
     const matchingUnits = unique(records
       .filter(other => number && teamNumber(other.team) === number)
       .map(other => other.unit))
-    const unit = record.unit || (matchingUnits.length === 1 ? matchingUnits[0] : '')
-    const knownTeam = unit && number && namedTeams.get(teamKey(unit, number))
     const shortTeam = number && /^(?:ESF\s*)?\d+$/i.test(record.team)
+    const inferredUnit = record.source === 'gdi' && shortTeam && teamNumber(record.area) === number &&
+      !matchingUnits.length && unitsByTeamNumber.get(number)
+    const fallbackUnit = inferredUnit && records.every(other => !other.unit || other.unit === inferredUnit)
+      ? inferredUnit : ''
+    const unit = record.unit || (matchingUnits.length === 1 ? matchingUnits[0] : fallbackUnit)
+    const knownTeam = unit && number && namedTeams.get(teamKey(unit, number))
     const team = knownTeam || (shortTeam ? `ESF ${number}` : record.team)
     return { unit, team }
   })
@@ -218,9 +222,14 @@ function ageAt(birth, today) {
 export function consolidate(files, today) {
   const records = files.flatMap(file => file.records)
   const namedTeams = new Map()
-  for (const { unit, team } of records) {
+  const unitsByTeamNumber = new Map()
+  for (const { unit, team, source } of records) {
     const number = teamNumber(team)
     if (!unit || !number || !/^ESF \d{3} .+$/.test(team)) continue
+    if (source !== 'gdi') {
+      if (!unitsByTeamNumber.has(number)) unitsByTeamNumber.set(number, unit)
+      else if (unitsByTeamNumber.get(number) !== unit) unitsByTeamNumber.set(number, '')
+    }
     const key = teamKey(unit, number)
     if (!namedTeams.has(key)) namedTeams.set(key, team)
     else if (normalize(namedTeams.get(key)) !== normalize(team)) namedTeams.set(key, '')
@@ -256,7 +265,7 @@ export function consolidate(files, today) {
       const ordered = [...entries].sort((a, b) => Number(b.source === 'gdi') - Number(a.source === 'gdi'))
       const pick = key => ordered.find(record => record[key])?.[key] ?? ''
       const row = Object.fromEntries(['name', 'cpf', 'cns', 'birth', 'area', 'microarea'].map(key => [key, pick(key)]))
-      const locations = recordLocations(ordered, namedTeams)
+      const locations = recordLocations(ordered, namedTeams, unitsByTeamNumber)
       const memberships = new Set(entries.map(record => record.source))
       row.unit = unique(locations.map(location => location.unit)).join(' / ')
       row.team = unique(locations.map(location => location.team)).join(' / ')
