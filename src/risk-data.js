@@ -25,7 +25,8 @@ const aliases = {
   cpf: ['cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
   cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns', 'nr cns', 'cartao do sus', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
   birth: ['nascimento', 'data nascimento', 'data de nascimento', 'dt nascimento', 'dt nasc', 'data nasc', 'data de nasc', 'nasc', 'nascimento paciente'],
-  unit: ['ubs', 'cnes', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade', 'nome do estabelecimento', 'unidade de atendimento', 'unidade de referencia', 'unidade basica de saude', 'unidade vinculada', 'nome cnes'],
+  unit: ['ubs', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade', 'nome do estabelecimento', 'unidade de atendimento', 'unidade de referencia', 'unidade basica de saude', 'unidade vinculada', 'nome cnes'],
+  cnes: ['cnes', 'codigo cnes', 'numero cnes', 'cod cnes', 'cnes da unidade', 'cnes unidade', 'cnes do estabelecimento'],
   team: ['equipe', 'ine', 'nome equipe', 'nome da equipe', 'equipe de saude', 'equipe vinculada', 'equipe de referencia', 'nome equipe esf', 'codigo ine'],
   homeCare: ['domiciliado acamado', 'domiciliado ou acamado', 'domiciliado acamado indicador'],
   domiciled: ['domiciliado', 'domiciliada', 'paciente domiciliado', 'esta domiciliado', 'condicao domiciliado'],
@@ -40,6 +41,64 @@ const aliases = {
 const clean = value => String(value ?? '').trim()
 export const normalize = value => clean(value).normalize('NFD').replace(/\p{Diacritic}/gu, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
+
+const unitsByCnes = new Map([
+  ['2126028', 'UBS ALCIDES BRAZ'],
+  ['2126060', 'UBS ALTEROSAS'],
+  ['2126427', 'UBS ALVORADA'],
+  ['6305245', 'UBS AMAZONAS'],
+  ['2125919', 'UBS ANGOLA'],
+  ['3419371', 'UBS BANDEIRINHAS'],
+  ['2125935', 'UBS BUENO FRANCO'],
+  ['2125994', 'UBS CACHOEIRA'],
+  ['5320348', 'UBS CAIC CAPELINHA'],
+  ['6213618', 'UBS CAMPOS ELISEOS'],
+  ['0856762', 'UBS CELSO ALVES PEDROSA'],
+  ['2125951', 'UBS CIDADE VERDE'],
+  ['2125978', 'UBS CITROLANDIA'],
+  ['5128218', 'UBS COLONIA'],
+  ['3419363', 'UBS CRUZEIRO DO SUL'],
+  ['2126087', 'UBS DOM BOSCO'],
+  ['7924097', 'UBS DUQUE DE CAXIAS'],
+  ['5139074', 'UBS GUANABARA'],
+  ['2125927', 'UBS HOMERO GIL'],
+  ['2126192', 'UBS ICAIVERA'],
+  ['2126141', 'UBS IMBIRUCU'],
+  ['2126176', 'UBS LARANJEIRAS'],
+  ['2125900', 'UBS MARIMBA'],
+  ['4659031', 'UBS NITEROI'],
+  ['6935699', 'UBS NOSSA SENHORA DE FATIMA'],
+  ['5896002', 'UBS NOVA BADEN'],
+  ['3910865', 'UBS PARQUE DO CEDRO'],
+  ['6409296', 'UBS PAULO CAMILO'],
+  ['2125986', 'UBS PETROPOLIS'],
+  ['2126095', 'UBS PETROVALE'],
+  ['2126109', 'UBS PTB'],
+  ['4702301', 'UBS SAO JOAO'],
+  ['4796020', 'UBS SAO LUIZ'],
+  ['2894912', 'UBS SITIO POCOES'],
+  ['9860673', 'UBS TERESOPOLIS'],
+  ['5307767', 'UBS TRINCHEIRA'],
+  ['5505844', 'UBS UNIVERSAL'],
+  ['2126435', 'UBS VIANOPOLIS'],
+  ['2126117', 'UBS VILA BEMGE'],
+  ['2126168', 'UBS VILA CRISTINA'],
+  ['9814809', 'UBS VILA RECREIO'],
+])
+
+const unitNameKey = value => normalize(value).replace(/^(ubs|unidade basica de saude) /, '')
+const unitsByName = new Map([...unitsByCnes.values()].map(name => [unitNameKey(name), name]))
+
+function knownUnit(value) {
+  const input = clean(value)
+  const code = input.match(/^(?:CNES\s*[:\-]?\s*)?(\d{1,7})(?:[.,]0+)?$/i)?.[1]
+  if (code) return unitsByCnes.get(code.padStart(7, '0'))
+  return unitsByName.get(unitNameKey(input))
+}
+
+function canonicalUnit(unit, cnes) {
+  return knownUnit(unit) ?? knownUnit(cnes) ?? (clean(unit) || clean(cnes))
+}
 
 export function findHeader(rows) {
   let best = null
@@ -102,7 +161,7 @@ export function readRecords(rows, config, source) {
     if (!cpf && !cns && /^(total( geral)?|subtotal|fim do relatorio)$/.test(normalize(name))) return []
     return [{
       name, cpf, cns, source, birth: birthDate(get('birth'), date1904),
-      unit: clean(get('unit')), team: clean(get('team')),
+      unit: canonicalUnit(get('unit'), get('cnes')), team: clean(get('team')),
       activePregnancy: source === 'pregnancy' && activePregnancy(get, date1904),
       homeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => yes(get(key))),
     }]
