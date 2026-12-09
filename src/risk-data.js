@@ -260,7 +260,7 @@ export function consolidate(files, today) {
     const cpf = unique(group.map(record => record.cpf))
     const cns = unique(group.map(record => record.cns))
     const births = unique(group.map(record => record.birth))
-    const conflict = cpf.length > 1 || cns.length > 1 || births.length > 1
+    const conflict = cpf.length > 1 || cns.length > 1
     for (const entries of conflict ? group.map(record => [record]) : [group]) {
       const ordered = [...entries].sort((a, b) => Number(b.source === 'gdi') - Number(a.source === 'gdi'))
       const pick = key => ordered.find(record => record[key])?.[key] ?? ''
@@ -270,7 +270,10 @@ export function consolidate(files, today) {
       row.unit = unique(locations.map(location => location.unit)).join(' / ')
       row.team = unique(locations.map(location => location.team)).join(' / ')
       row.locations = locations
-      row.review = conflict ? 'Dados conflitantes' : (!row.cpf && !row.cns ? 'Sem CPF/CNS válido' : '')
+      row.identityReview = conflict ? 'CPF/CNS conflitantes' : (!row.cpf && !row.cns ? 'Sem CPF/CNS válido' : '')
+      const birthConflict = !conflict && births.length > 1
+      if (birthConflict) row.birth = ''
+      row.review = row.identityReview || (birthConflict ? 'Nascimento divergente' : '')
       for (const key of Object.keys(sources)) row[key] = memberships.has(key)
       row.age = ageAt(row.birth, today)
       row.women = row.women && row.age !== null && row.age >= 25 && row.age <= 64
@@ -289,7 +292,7 @@ export function countMetrics(rows, files) {
     key, (key === 'homeCare' ? files.some(file => file.hasHomeCare) : available.has(key)) ? 0 : null,
   ]))
   rows.forEach(row => {
-    if (row.review) return
+    if (row.identityReview) return
     for (const key of Object.keys(metrics)) if (row[key] && counts[key] !== null) counts[key]++
   })
   return counts
