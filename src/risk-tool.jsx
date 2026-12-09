@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, GripVertical, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Brand } from './dashboard'
-import { sources, metrics, columns, findHeader, readRecords, consolidate, countMetrics, filterPatients, localDate, display } from './risk-data'
+import { sources, metrics, columns, findHeader, readRecords, consolidate, countMetrics, filterPatients, NO_UNIT_FILTER, localDate, display } from './risk-data'
 import './styles.css'
 import './risk.css'
 
@@ -48,12 +48,14 @@ async function loadImport(file, source) {
   }
 }
 
-function Territory({ locations, unit, team, setUnit, setTeam }) {
+function Territory({ locations, unassignedLocations, hasUnassigned, unit, team, setUnit, setTeam }) {
   const units = [...new Set(locations.map(location => location.unit).filter(Boolean))].sort(collator.compare)
-  const teams = [...new Set(locations.filter(location => !unit || location.unit === unit).map(location => location.team).filter(Boolean))].sort(collator.compare)
+  const teamLocations = unit === NO_UNIT_FILTER ? unassignedLocations : locations.filter(location => !unit || location.unit === unit)
+  const teams = [...new Set(teamLocations.map(location => location.team).filter(Boolean))].sort(collator.compare)
   return <div className="risk-fields">
     <label>UBS<select value={unit} onChange={event => { setUnit(event.target.value); setTeam('') }}>
       <option value="">Todas as UBS</option>{units.map(value => <option key={value}>{value}</option>)}
+      {hasUnassigned && <option value={NO_UNIT_FILTER}>Sem UBS informada</option>}
     </select></label>
     <label>Equipe<select value={team} onChange={event => setTeam(event.target.value)}>
       <option value="">Todas as equipes</option>{teams.map(value => <option key={value}>{value}</option>)}
@@ -89,6 +91,8 @@ export default function RiskTool() {
   const visible = selected.length ? selected : available
   const sortKey = visible.includes(sort.key) ? sort.key : visible[0]
   const locations = useMemo(() => rows.flatMap(row => row.locations), [rows])
+  const unassigned = useMemo(() => rows.filter(row => !row.unit), [rows])
+  const unassignedLocations = useMemo(() => unassigned.flatMap(row => row.locations), [unassigned])
   const conditionOptions = available.filter(key => key !== 'gdi' && Object.hasOwn(metrics, key))
   const activeConditions = conditions.filter(key => conditionOptions.includes(key))
   const filtered = useMemo(() => filterPatients(rows, { unit, team, conditions, available }),
@@ -102,13 +106,14 @@ export default function RiskTool() {
   const counts = useMemo(() => countMetrics(filtered, files), [filtered, files])
   const availableMetrics = Object.entries(metrics).filter(([key]) => counts[key] !== null)
   const maxMetric = Math.max(1, ...availableMetrics.map(([key]) => counts[key]))
+  const unassignedCount = filtered.filter(row => !row.unit).length
   const review = filtered.filter(row => row.review).length
   const unknownAge = filtered.filter(row => row.womenUnknownAge).length
   const activePregnancy = filtered.filter(row => !row.review && row.activePregnancy).length
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
   const current = Math.min(page, pages - 1)
   const selectedLocations = filtered.flatMap(row => row.locations)
-    .filter(location => (!unit || location.unit === unit) && (!team || location.team === team))
+    .filter(location => (!unit || (unit === NO_UNIT_FILTER ? !location.unit : location.unit === unit)) && (!team || location.team === team))
   const scope = Object.fromEntries(['unit', 'team'].map(key => [key,
     [...new Set(selectedLocations.map(location => location[key]).filter(Boolean))].sort(collator.compare).join(' · ') || 'Não informada',
   ]))
@@ -255,7 +260,7 @@ export default function RiskTool() {
         <section className="risk-panel risk-preview" aria-labelledby="table-title">
           <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
             <p className="risk-muted" aria-live="polite">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}.</p>
-          </div>{locations.length > 0 && <Territory locations={locations} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
+          </div>{rows.length > 0 && <Territory locations={locations} unassignedLocations={unassignedLocations} hasUnassigned={unassigned.length > 0} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
           {conditionOptions.length > 0 && <fieldset className="risk-condition-filter">
             <legend>Filtrar por condição ou grupo</legend>
             <p className="risk-muted">Ao marcar mais de uma opção, serão exibidos os pacientes que atendem a todas.</p>
@@ -272,6 +277,10 @@ export default function RiskTool() {
           {files.length > 0 && <section className="mb-4" aria-labelledby="risk-indicators-title">
             <h3 id="risk-indicators-title">Indicadores do recorte</h3>
             <p className="risk-muted mb-3">Contagens por paciente identificado. Os grupos podem se sobrepor.</p>
+            {!unit && unassignedCount > 0 && <p className="risk-muted mb-3">
+              Este recorte inclui {number.format(unassignedCount)} {unassignedCount === 1 ? 'registro sem UBS informada' : 'registros sem UBS informada'}.
+              Esses registros ficam disponíveis no filtro “Sem UBS informada”.
+            </p>}
             <div className="risk-metrics" aria-live="polite">
               {availableMetrics.map(([key, label]) => <div key={key} className="risk-panel risk-metric">
                 <strong>{number.format(counts[key])}</strong><span>{label}</span>

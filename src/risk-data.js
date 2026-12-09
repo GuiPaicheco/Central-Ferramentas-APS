@@ -247,10 +247,14 @@ export const dateLabel = date => date ? date.split('-').reverse().join('/') : ''
 export const display = (row, key) => typeof row[key] === 'boolean' ? (row[key] ? 'Sim' : '') :
   (key === 'birth' ? dateLabel(row[key]) : key === 'age' ? String(row.age ?? '') : row[key]) || ''
 
+export const NO_UNIT_FILTER = '__sem_ubs_informada__'
+
 export function filterPatients(rows, { unit, team, conditions, available }) {
   const active = conditions.filter(key => available.includes(key))
   return rows.filter(row =>
-    ((!unit && !team) || row.locations.some(location =>
-      (!unit || location.unit === unit) && (!team || location.team === team))) &&
+    (unit === NO_UNIT_FILTER
+      ? !row.unit && (!team || row.locations.some(location => location.team === team))
+      : ((!unit && !team) || row.locations.some(location =>
+          (!unit || location.unit === unit) && (!team || location.team === team)))) &&
     active.every(key => row[key] === true))
 }
