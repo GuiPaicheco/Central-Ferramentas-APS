@@ -22,14 +22,14 @@ export const columns = {
 
 const aliases = {
   name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo', 'nome da pessoa', 'cidadao', 'usuario', 'beneficiario', 'nome beneficiario'],
-  cpf: ['cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
+  cpf: ['cpf', 'entf cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
   cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns', 'nr cns', 'cartao do sus', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf'],
   birth: ['nascimento', 'data nascimento', 'data de nascimento', 'dt nascimento', 'dt nasc', 'data nasc', 'data de nasc', 'nasc', 'nascimento paciente'],
   unit: ['ubs', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade', 'nome do estabelecimento', 'unidade de atendimento', 'unidade de referencia', 'unidade basica de saude', 'unidade vinculada', 'nome cnes'],
   cnes: ['cnes', 'codigo cnes', 'numero cnes', 'cod cnes', 'cnes da unidade', 'cnes unidade', 'cnes do estabelecimento'],
   team: ['equipe', 'ine', 'nome equipe', 'nome da equipe', 'equipe de saude', 'equipe vinculada', 'equipe de referencia', 'nome equipe esf', 'codigo ine'],
-  area: ['area', 'codigo area', 'codigo da area', 'numero da area'],
-  microarea: ['microarea', 'micro area', 'codigo microarea', 'codigo da microarea', 'numero da microarea'],
+  area: ['area', 'area cod', 'codigo area', 'codigo da area', 'numero da area'],
+  microarea: ['microarea', 'miar cod', 'microarea cod', 'micro area', 'codigo microarea', 'codigo da microarea', 'numero da microarea'],
   homeCare: ['domiciliado acamado', 'domiciliado ou acamado', 'domiciliado acamado indicador'],
   domiciled: ['domiciliado', 'domiciliada', 'paciente domiciliado', 'esta domiciliado', 'condicao domiciliado'],
   bedridden: ['acamado', 'acamada', 'paciente acamado', 'esta acamado', 'condicao acamado'],
