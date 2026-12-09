@@ -152,3 +152,7 @@
 .risk-treemap-split { width: 100%; height: 100%; }
 .risk-treemap-branch { flex-basis: 0; }
 .risk-treemap-tile { width: 100%; height: 100%; display: block; border: 1px solid #f8fafc; padding: .25rem; overflow: hidden; color: #fff; font-size: .73rem; overflow-wrap: anywhere; }
+
+.risk-export-fields { margin-block: .7rem; }
+.risk-export-fields .risk-export-checkbox { display: flex; align-items: center; align-self: end; gap: .45rem; min-height: 2.3rem; }
+.risk-export-fields .risk-export-checkbox input { width: 1.05rem; height: 1.05rem; }

@@ -206,7 +206,8 @@ export default function IndicatorChart({ metrics, counts, total, detail, scopeKe
     })
     setFeedback({ scopeKey, text: `Recorte de ${shortDate(date)} registrado nesta sessão.` })
   }
-  return <figure className="risk-chart" aria-labelledby="risk-chart-title">
+  return <figure id="risk-indicator-chart" className="risk-chart" aria-labelledby="risk-chart-title"
+    data-export-title={chartTypes.find(([key]) => key === type)?.[1]}>
     <figcaption id="risk-chart-title">Comparação dos indicadores</figcaption>
     <label className="risk-chart-control">Tipo de gráfico
       <select value={type} onChange={event => { setType(event.target.value); setFeedback(null) }}>
