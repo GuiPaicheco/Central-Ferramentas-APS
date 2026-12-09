@@ -107,9 +107,10 @@ export default function RiskTool() {
   const availableMetrics = Object.entries(metrics).filter(([key]) => counts[key] !== null)
   const maxMetric = Math.max(1, ...availableMetrics.map(([key]) => counts[key]))
   const unassignedCount = filtered.filter(row => !row.unit).length
-  const review = filtered.filter(row => row.review).length
+  const review = filtered.filter(row => row.identityReview).length
+  const birthReview = filtered.filter(row => row.review && !row.identityReview).length
   const unknownAge = filtered.filter(row => row.womenUnknownAge).length
-  const activePregnancy = filtered.filter(row => !row.review && row.activePregnancy).length
+  const activePregnancy = filtered.filter(row => !row.identityReview && row.activePregnancy).length
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
   const current = Math.min(page, pages - 1)
   const selectedLocations = filtered.flatMap(row => row.locations)
@@ -259,7 +260,7 @@ export default function RiskTool() {
           : 'Processando planilha…'}</p>}
         <section className="risk-panel risk-preview" aria-labelledby="table-title">
           <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
-            <p className="risk-muted" aria-live="polite">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}.</p>
+            <p className="risk-muted" aria-live="polite">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar, fora das contagens' : ''}{birthReview ? ' · ' + number.format(birthReview) + ' com nascimento divergente' : ''}.</p>
           </div>{rows.length > 0 && <Territory locations={locations} unassignedLocations={unassignedLocations} hasUnassigned={unassigned.length > 0} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
           {conditionOptions.length > 0 && <fieldset className="risk-condition-filter">
             <legend>Filtrar por condição ou grupo</legend>
