@@ -488,7 +488,6 @@ export default function RiskTool() {
               <div><dt>UBS</dt><dd>{scope.unit}</dd></div><div><dt>Equipe</dt><dd>{scope.team}</dd></div>
               <div><dt>Última exportação</dt><dd>{download?.date || 'Aguardando exportação'}</dd></div>
             </dl>
-            {territory}
             <div className="risk-fields risk-export-fields">
               <label>Tipo de planilha<select value={reportType} onChange={event => { setReportType(event.target.value); setPage(0) }}>
                 <option value="individual">Planilha Individual</option>
