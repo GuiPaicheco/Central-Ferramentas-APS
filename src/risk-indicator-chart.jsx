@@ -1,6 +1,6 @@
 import { useState } from 'react'
 
-const chartTypes = [
+export const chartTypes = [
   ['lines', 'Linhas com marcadores'],
   ['ribbon', 'Série temporal com banda de incerteza'],
   ['stacked', 'Barras empilhadas'],
@@ -135,7 +135,7 @@ function Ribbon({ snapshots, indicator }) {
   </>
 }
 
-function Slope({ snapshots, items }) {
+function Slope({ snapshots, items, exportType }) {
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
   if (snapshots.length < 2) return <p className="risk-muted">Registre o recorte em duas datas para comparar os percentuais.</p>
@@ -148,12 +148,12 @@ function Slope({ snapshots, items }) {
   const x1 = left + 30
   const x2 = right - 30
   return <>
-    <div className="risk-fields risk-chart-fields">
+    {!exportType && <div className="risk-fields risk-chart-fields">
       {[['Início', start, setStartDate], ['Fim', end, setEndDate]].map(([label, snapshot, set]) =>
         <label key={label}>{label}<select value={snapshot.date} onChange={event => set(event.target.value)}>
           {snapshots.map(s => <option key={s.date} value={s.date}>{shortDate(s.date)}</option>)}
         </select></label>)}
-    </div>
+    </div>}
     {start.date >= end.date || !comparison.length
       ? <p className="risk-muted">{start.date >= end.date ? 'Selecione uma data final posterior à inicial.' : 'As datas não têm indicadores em comum.'}</p>
       : <>
@@ -172,8 +172,9 @@ function Slope({ snapshots, items }) {
   </>
 }
 
-export default function IndicatorChart({ metrics, counts, total, detail, scopeKey, today, history, setHistory }) {
-  const [type, setType] = useState('bars')
+export default function IndicatorChart({ metrics, counts, total, detail, scopeKey, today, history, setHistory, exportType }) {
+  const [selectedType, setType] = useState('bars')
+  const type = exportType ?? selectedType
   const [indicator, setIndicator] = useState('')
   const [lower, setLower] = useState('')
   const [upper, setUpper] = useState('')
@@ -206,16 +207,16 @@ export default function IndicatorChart({ metrics, counts, total, detail, scopeKe
     })
     setFeedback({ scopeKey, text: `Recorte de ${shortDate(date)} registrado nesta sessão.` })
   }
-  return <figure id="risk-indicator-chart" className="risk-chart" aria-labelledby="risk-chart-title"
+  return <figure id={exportType ? undefined : 'risk-indicator-chart'} className="risk-chart" aria-labelledby={exportType ? undefined : 'risk-chart-title'}
     data-export-title={chartTypes.find(([key]) => key === type)?.[1]}>
-    <figcaption id="risk-chart-title">Comparação dos indicadores</figcaption>
-    <label className="risk-chart-control">Tipo de gráfico
+    {!exportType && <figcaption id="risk-chart-title">Comparação dos indicadores</figcaption>}
+    {!exportType && <label className="risk-chart-control">Tipo de gráfico
       <select value={type} onChange={event => { setType(event.target.value); setFeedback(null) }}>
         {chartTypes.map(([key, label]) => <option key={key} value={key}>{label}</option>)}
       </select>
-    </label>
+    </label>}
     {historical && <>
-      <p className="risk-muted">Registre o recorte de cada data usando os mesmos filtros. As datas ficam disponíveis nesta sessão.</p>
+      {!exportType && <><p className="risk-muted">Registre o recorte de cada data usando os mesmos filtros. As datas ficam disponíveis nesta sessão.</p>
       <form className="risk-chart-snapshot" onSubmit={saveSnapshot}>
         <div className="risk-fields risk-chart-fields">
           <label>Data de referência<input type="date" name="referenceDate" defaultValue={today} required /></label>
@@ -238,8 +239,8 @@ export default function IndicatorChart({ metrics, counts, total, detail, scopeKe
             {shortDate(snapshot.date)} ×
           </button>)}
         </div>}
-      </form>
-      {type === 'ribbon' ? <Ribbon snapshots={snapshots} indicator={selected} /> : <Slope snapshots={snapshots} items={seriesOptions} />}
+      </form></>}
+      {type === 'ribbon' ? <Ribbon snapshots={snapshots} indicator={selected} /> : <Slope snapshots={snapshots} items={seriesOptions} exportType={exportType} />}
     </>}
     {!historical && (!total ? <p className="risk-muted">O recorte atual está sem uma base para calcular percentuais.</p> : <>
       {(type === 'vertical' || type === 'lines') && <>

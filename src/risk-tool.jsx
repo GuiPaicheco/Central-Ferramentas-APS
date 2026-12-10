@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, GripVertical, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Brand } from './dashboard'
-import IndicatorChart from './risk-indicator-chart'
+import IndicatorChart, { chartTypes } from './risk-indicator-chart'
 import { summaryColumns, summaryColumnLabels } from './risk-report'
 import { sources, metrics, columns, findHeader, collectRecords, readHomeCareReport, consolidate, countMetrics, filterPatients, territoryFilter, territoryTeamKey, NO_UNIT_FILTER, localDate, display } from './risk-data'
 import './styles.css'
@@ -9,12 +9,14 @@ import './risk.css'
 
 const defaultColumns = Object.keys(columns)
 const defaultSummaryColumns = summaryColumns.map(column => column.key)
-const exportModes = [
-  ['patients', 'Uma aba com todos os usuários'],
-  ['split-team', 'Abas separadas por equipe'],
-  ['split-unit', 'Abas separadas por UBS'],
-  ['summary-team', 'Consolidado por equipe'],
-  ['summary-unit', 'Consolidado por UBS'],
+const detailLayouts = [
+  ['patients', 'Todos os usuários em uma aba'],
+  ['split-unit', 'Uma aba por UBS'],
+  ['split-team', 'Uma aba por equipe'],
+]
+const summaryLayouts = [
+  ['summary-unit', 'Agrupar por UBS'],
+  ['summary-team', 'Agrupar por equipe'],
 ]
 const pageSize = 50
 const isFileDrag = event => event.dataTransfer.types.includes('Files')
@@ -133,8 +135,11 @@ export default function RiskTool() {
   const [settingsOpen, setSettingsOpen] = useState(false)
   const [reportType, setReportType] = useState('individual')
   const isAps = reportType === 'aps'
-  const [exportMode, setExportMode] = useState('patients')
-  const [includeChart, setIncludeChart] = useState(false)
+  const [detailLayout, setDetailLayout] = useState('patients')
+  const [summaryLayout, setSummaryLayout] = useState('summary-team')
+  const [includeDetails, setIncludeDetails] = useState(false)
+  const [includeChart, setIncludeChart] = useState(true)
+  const exportMode = reportType === 'individual' ? detailLayout : summaryLayout
   const [summaryOrder, setSummaryOrder] = useState(defaultSummaryColumns)
   const [indicatorHistory, setIndicatorHistory] = useState([])
   const [error, setError] = useState('')
@@ -161,7 +166,7 @@ export default function RiskTool() {
   }), [files, rows])
   const selected = columnOrder.filter(key => available.includes(key))
   const visible = selected.length ? selected : available
-  const isSummary = !isAps && exportMode.startsWith('summary')
+  const isSummary = reportType === 'summary'
   const summaryOptions = defaultSummaryColumns.filter(key => key !== 'team' || exportMode === 'summary-team')
   const summarySelection = summaryOrder.filter(key => summaryOptions.includes(key))
   const summaryVisible = summarySelection.length ? summarySelection : summaryOptions
@@ -273,6 +278,43 @@ export default function RiskTool() {
     if (sortKey === key) setSort({ key: visible.find(column => column !== key), direction: 1 })
   }
 
+  const chartScopeKey = JSON.stringify([[...units].sort(), [...teams].sort(), [...activeConditions].sort(), usesGdiBase, reportType === 'aps'])
+
+  async function captureCharts(data) {
+    const [{ createRoot }, { flushSync }, { toCanvas }] = await Promise.all([
+      import('react-dom/client'), import('react-dom'), import('html-to-image'),
+    ])
+    const host = document.createElement('div')
+    host.style.cssText = 'position: fixed; left: -10000px; top: 0; width: 760px;'
+    host.setAttribute('aria-hidden', 'true')
+    document.body.append(host)
+    const root = createRoot(host)
+    const values = data ?? availableMetrics.map(([key, label]) => ({ key, label, count: counts[key], base: percentBase }))
+    const total = values[0]?.base ?? 0
+    const metrics = values.map(({ key, label }) => [key, label])
+    const countsByKey = Object.fromEntries(values.map(({ key, count }) => [key, count]))
+    const history = indicatorHistory.filter(snapshot => snapshot.scopeKey === chartScopeKey)
+    const charts = []
+    try {
+      for (const [type, title] of chartTypes) {
+        const historical = type === 'ribbon' || type === 'slope'
+        if (historical ? history.length < 2 : !total) continue
+        flushSync(() => root.render(<IndicatorChart key={type} exportType={type} metrics={metrics}
+          counts={countsByKey} total={total} detail={key => number.format(countsByKey[key])}
+          scopeKey={chartScopeKey} today={today} history={history} />))
+        const canvas = await toCanvas(host.firstElementChild, {
+          pixelRatio: 1.5, skipFonts: true, backgroundColor: '#f8fafc',
+        })
+        if (!canvas.width || !canvas.height) throw new Error('Gráfico indisponível neste recorte.')
+        charts.push({ title: historical ? title + ' · histórico da prévia' : title, png: canvas.toDataURL('image/png'), width: 760, height: Math.ceil(760 * canvas.height / canvas.width) })
+      }
+      return { charts, values }
+    } finally {
+      root.unmount()
+      host.remove()
+    }
+  }
+
   async function exportFile() {
     if (busy) return
     setExportError('')
@@ -291,24 +333,9 @@ export default function RiskTool() {
     try {
       const date = new Date()
       const { exportWorkbook } = await import('./risk-export')
-      let chart
-      if (includeChart && !isAps) {
-        const node = document.getElementById('risk-indicator-chart')
-        if (!node) throw new Error('Gráfico indisponível neste recorte.')
-        const { toCanvas } = await import('html-to-image')
-        const canvas = await toCanvas(node, {
-          pixelRatio: 2, skipFonts: true, backgroundColor: '#f8fafc',
-          filter: element => !element.matches?.('.risk-chart-control, .risk-chart-snapshot, .risk-chart-fields'),
-        })
-        const scale = Math.min(1, 940 / (canvas.width / 2))
-        chart = {
-          png: canvas.toDataURL('image/png'), width: canvas.width * scale / 2, height: canvas.height * scale / 2,
-          title: node.dataset.exportTitle, scope: `UBS: ${scope.unit} · Equipe: ${scope.team}`,
-          values: availableMetrics.map(([key, label]) => [label, counts[key], percentBase]),
-        }
-      }
       const file = await exportWorkbook({
-        rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, reportType, acceptsLocation, chart, includeChart,
+        rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, reportType, acceptsLocation, includeDetails,
+        captureCharts: includeChart ? captureCharts : undefined,
         date: dateTime.format(date), day: localDate(date),
       })
       setDownload({ ...file, date: dateTime.format(date) })
@@ -438,7 +465,7 @@ export default function RiskTool() {
             </div>
             <IndicatorChart metrics={availableMetrics} counts={counts} total={percentBase}
               detail={percentageDetail} today={today} history={indicatorHistory} setHistory={setIndicatorHistory}
-              scopeKey={JSON.stringify([[...units].sort(), [...teams].sort(), [...activeConditions].sort(), usesGdiBase])} />
+              scopeKey={chartScopeKey} />
           </section>}
           {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
             <label>Ordenar por<select value={sortKey} onChange={event => { setSort({ ...sort, key: event.target.value }); setPage(0) }}>
@@ -491,14 +518,20 @@ export default function RiskTool() {
             <div className="risk-fields risk-export-fields">
               <label>Tipo de planilha<select value={reportType} onChange={event => { setReportType(event.target.value); setPage(0) }}>
                 <option value="individual">Planilha Individual</option>
+                <option value="summary">Resumo de indicadores</option>
                 <option value="aps">Consolidação APS</option>
               </select></label>
-              <label>Organização das abas<select value={exportMode} onChange={event => setExportMode(event.target.value)}>
-                {exportModes.map(([value, label]) => <option key={value} value={value}>{isAps && value === 'patients' ? 'Geral e indicadores por equipe' : label}</option>)}
-              </select></label>
+              {reportType === 'individual' ? <label>Organização dos registros<select value={detailLayout} onChange={event => setDetailLayout(event.target.value)}>
+                {detailLayouts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select></label> : <label>Agrupamento dos indicadores<select value={summaryLayout} onChange={event => setSummaryLayout(event.target.value)}>
+                {summaryLayouts.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+              </select></label>}
+              {isAps && <label className="risk-export-checkbox"><input type="checkbox" checked={includeDetails}
+                onChange={event => setIncludeDetails(event.target.checked)} /> Criar abas individuais por {summaryLayout.endsWith('-unit') ? 'UBS' : 'equipe'}</label>}
               <label className="risk-export-checkbox"><input type="checkbox" checked={includeChart}
-                onChange={event => setIncludeChart(event.target.checked)} /> Incluir gráfico como aba</label>
+                onChange={event => setIncludeChart(event.target.checked)} /> Incluir aba Gráficos</label>
             </div>
+            {includeChart && <p className="risk-muted">Os gráficos do recorte saem juntos no Excel. Os históricos exigem registros em pelo menos duas datas.</p>}
             {isAps ? <p className="risk-muted">A aba Geral Individual inclui todas as colunas. O Geral Consolidado e as abas de indicadores usam os usuários cadastrados no GDI. Puérperas ficam fora da Consolidação APS.</p> : isSummary ? <div className="risk-column-settings">
               <p className="risk-muted">Escolha as colunas do consolidado e use as setas para ajustar a ordem.</p>
               <button type="button" className="risk-button" onClick={() => setSummaryOrder(defaultSummaryColumns)}>

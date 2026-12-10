@@ -54,35 +54,49 @@ function writeSheet(workbook, name, { heading, headers, records, values, highlig
   return sheet
 }
 
-function addChart(workbook, chart) {
-  const sheet = workbook.addWorksheet(sheetName(workbook, 'Gráfico'))
-  sheet.getCell('A1').value = 'Indicadores · ' + (chart.title || 'Gráfico do painel')
-  sheet.getCell('A1').font = { bold: true, size: 15, color: { argb: 'FF072A7E' } }
-  sheet.getCell('A2').value = chart.scope
-  const image = workbook.addImage({ base64: chart.png, extension: 'png' })
-  sheet.addImage(image, { tl: { col: 0, row: 3 }, ext: { width: chart.width, height: chart.height } })
-  const tableRow = 5 + Math.ceil(chart.height / 20)
-  sheet.getRow(tableRow).values = ['Indicador do recorte atual', 'Quantidade', 'Base do recorte', 'Percentual']
-  sheet.getRow(tableRow).eachCell(cell => {
+function addCharts(workbook, { charts, values }, scope) {
+  if (!charts.length && !values.length) return
+  const sheet = workbook.addWorksheet(sheetName(workbook, 'Gráficos'))
+  ;[46, 16, 16, 17, 18, 18].forEach((width, index) => { sheet.getColumn(index + 1).width = width })
+  const title = (row, text) => {
+    sheet.mergeCells(row, 1, row, 6)
+    const cell = sheet.getCell(row, 1)
+    cell.value = text
+    cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }
+    fill(cell, '072A7E')
+    sheet.getRow(row).height = 23
+  }
+  title(1, 'Gráficos do recorte')
+  sheet.getCell('A2').value = 'UBS: ' + scope.unit
+  sheet.getCell('A3').value = 'Equipe: ' + scope.team
+  sheet.getRow(5).values = ['Indicador', 'Quantidade', 'Base', 'Percentual']
+  sheet.getRow(5).eachCell(cell => {
     fill(cell, '123C93')
     cell.font = { bold: true, color: { argb: 'FFFFFFFF' } }
   })
-  chart.values.forEach(([label, count, total], index) => {
-    const row = sheet.getRow(tableRow + index + 1)
-    row.values = [label, count, total, total ? count / total : null]
+  values.forEach(({ label, count, base }, index) => {
+    const row = sheet.getRow(6 + index)
+    row.values = [label, count, base, base ? count / base : null]
     row.getCell(4).numFmt = '0.0%'
   })
-  const widths = [44, 18, 20, 17]
-  widths.forEach((value, index) => { sheet.getColumn(index + 1).width = value })
+  let nextRow = 8 + values.length
+  for (const { title: label, png, width, height } of charts) {
+    title(nextRow, label)
+    const image = workbook.addImage({ base64: png, extension: 'png' })
+    sheet.addImage(image, { tl: { col: 0, row: nextRow }, ext: { width, height } })
+    nextRow += 2 + Math.ceil(height / 20)
+  }
 }
 
-export async function exportWorkbook({ rows, files, visible, summaryVisible, scope, mode, reportType, acceptsLocation, chart, includeChart, date, day }) {
+export async function exportWorkbook({ rows, files, visible, summaryVisible, scope, mode, reportType, acceptsLocation, includeDetails, captureCharts, date, day }) {
   const { default: ExcelJS } = await import('exceljs')
   const workbook = new ExcelJS.Workbook()
   const isAps = reportType === 'aps'
   if (isAps && !files.some(file => file.source === 'gdi')) throw new Error('Importe o Cadastro de Usuários do GDI para gerar a Consolidação APS.')
-  const grouped = mode.startsWith('split') || (!isAps && mode !== 'patients')
+  const split = mode.startsWith('split') || (isAps && includeDetails)
+  const grouped = split || (!isAps && mode !== 'patients')
   const groups = grouped ? groupReportRows(rows, files, mode, acceptsLocation) : []
+  let chartData
   if (grouped && !groups.length) throw new Error('Não há registros no recorte escolhido.')
   const headings = (title, location) => [title, 'UBS: ' + location.unit, 'Equipe: ' + location.team, 'Exportação: ' + date]
   const individualValue = (row, key) => {
@@ -119,26 +133,16 @@ export async function exportWorkbook({ rows, files, visible, summaryVisible, sco
         values: group => [group.unit, group.team, group.total, ...values(group)],
       })
     }
-    if (includeChart) {
+    if (captureCharts) {
       const base = aggregates.reduce((total, group) => total + group.total, 0)
-      const indicators = summaryColumns.slice(2, 9).filter(({ key }) => aggregates.some(group => group.summary[key] != null))
-      const sheet = writeSheet(workbook, 'Gráfico', {
-        heading: [...headings('Indicadores da Consolidação APS', scope), 'Os totais somam os grupos exibidos no Geral Consolidado.'],
-        headers: ['Indicador', 'Quantidade', 'Base', 'Percentual'],
-        records: indicators,
-        values: column => {
-          const count = aggregates.reduce((total, group) => total + (group.summary[column.key] ?? 0), 0)
-          return [label(column), count, base, base ? count / base : null]
-        },
-      })
-      sheet.getColumn(4).numFmt = '0.0%'
-      if (indicators.length) sheet.addConditionalFormatting({
-        ref: 'D7:D' + (6 + indicators.length),
-        rules: [{ type: 'dataBar', cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 1 }], color: 'FF4472C4' }],
-      })
+      chartData = summaryColumns.slice(2).filter(({ key, keys }) => !keys &&
+        aggregates.some(group => group.summary[key] != null)).map(column => ({
+          key: column.key, label: label(column), base,
+          count: aggregates.reduce((total, group) => total + (group.summary[column.key] ?? 0), 0),
+        }))
     }
   } else if (mode === 'patients') patients('Usuários', rows, scope)
-  if (mode.startsWith('split')) {
+  if (split) {
     for (const group of groups) {
       const unit = group.unit || 'Sem UBS informada'
       const team = group.team || (mode.endsWith('team') ? 'Sem equipe informada' : 'Todas as equipes')
@@ -156,7 +160,7 @@ export async function exportWorkbook({ rows, files, visible, summaryVisible, sco
       }),
     })
   }
-  if (chart) addChart(workbook, chart)
+  if (captureCharts) addCharts(workbook, await captureCharts(chartData), scope)
   const buffer = await workbook.xlsx.writeBuffer()
   const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
   return { url, name: (isAps ? 'Consolidacao_APS_' : 'Perfil_de_risco_APS_') + day + '.xlsx' }
