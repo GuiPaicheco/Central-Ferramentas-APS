@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, GripVertical, RotateCcw, ShieldCheck, Trash2, Upload } from 'lucide-react'
 import { Brand } from './dashboard'
 import IndicatorChart from './risk-indicator-chart'
@@ -144,7 +144,12 @@ export default function RiskTool() {
   const [teams, setTeams] = useState([])
   const [conditions, setConditions] = useState([])
   const [page, setPage] = useState(0)
-  const [exported, setExported] = useState(null)
+  const [download, setDownload] = useState(null)
+  const [exportError, setExportError] = useState('')
+  const [exporting, setExporting] = useState(false)
+  useEffect(() => {
+    if (download) return () => URL.revokeObjectURL(download.url)
+  }, [download])
   const today = localDate(new Date())
   const rows = useMemo(() => consolidate(files, today), [files, today])
   const available = useMemo(() => defaultColumns.filter(key => {
@@ -243,6 +248,8 @@ export default function RiskTool() {
   }
 
   function removeFile(id) {
+    setDownload(null)
+    setExportError('')
     const remaining = files.filter(file => file.id !== id)
     setFiles(remaining)
     setConditions(previous => previous.filter(key => remaining.some(file =>
@@ -267,8 +274,20 @@ export default function RiskTool() {
   }
 
   async function exportFile() {
+    if (busy) return
+    setExportError('')
+    if (!sorted.length) {
+      setExportError('Nenhum usuário no recorte. Ajuste os filtros de UBS, equipe ou condição para exportar.')
+      return
+    }
+    if (isAps && !files.some(file => file.source === 'gdi')) {
+      setExportError('Importe o Cadastro de Usuários do GDI ou selecione Planilha Individual para exportar.')
+      setSettingsOpen(true)
+      return
+    }
+    setDownload(null)
+    setExporting(true)
     setBusy(true)
-    setError('')
     try {
       const date = new Date()
       const { exportWorkbook } = await import('./risk-export')
@@ -288,15 +307,25 @@ export default function RiskTool() {
           values: availableMetrics.map(([key, label]) => [label, counts[key], percentBase]),
         }
       }
-      await exportWorkbook({
+      const file = await exportWorkbook({
         rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, reportType, acceptsLocation, chart,
         date: dateTime.format(date), day: localDate(date),
       })
-      setExported(dateTime.format(date))
+      setDownload({ ...file, date: dateTime.format(date) })
+      const link = document.createElement('a')
+      link.href = file.url
+      link.download = file.name
+      document.body.append(link)
+      try {
+        link.click()
+      } finally {
+        link.remove()
+      }
     } catch (error) {
       const knownErrors = ['Gráfico indisponível neste recorte.', 'Não há registros no recorte escolhido.', 'Limite de linhas do Excel excedido.']
-      setError(knownErrors.includes(error.message) ? error.message : 'Não foi possível gerar o Excel. Tente novamente.')
+      setExportError(knownErrors.includes(error.message) ? error.message : 'Não foi possível gerar ou baixar o Excel. Tente novamente.')
     } finally {
+      setExporting(false)
       setBusy(false)
     }
   }
@@ -447,12 +476,17 @@ export default function RiskTool() {
                 {settingsOpen ? <ArrowUp size={16} /> : <ArrowDown size={16} />} Configurar planilha final
               </button>
             </h2>
-            <button className="risk-button risk-primary" onClick={exportFile} disabled={!sorted.length || busy}><Download size={17} /> Exportar Excel</button>
+            <button type="button" className="risk-button risk-primary" onClick={exportFile} disabled={busy}>
+              <Download size={17} /> {exporting ? 'Gerando Excel…' : 'Exportar Excel'}
+            </button>
           </div>
+          {exportError && <p role="alert" className="risk-error">{exportError}</p>}
+          {exporting && <p role="status" className="risk-muted">Gerando Excel…</p>}
+          {download && <a className="risk-button" href={download.url} download={download.name}>Baixar Excel gerado</a>}
           <div id="risk-settings-body" className="risk-settings-body" hidden={!settingsOpen} tabIndex={settingsOpen ? 0 : undefined}>
             <dl className="risk-meta">
               <div><dt>UBS</dt><dd>{scope.unit}</dd></div><div><dt>Equipe</dt><dd>{scope.team}</dd></div>
-              <div><dt>Última exportação</dt><dd>{exported || 'Aguardando exportação'}</dd></div>
+              <div><dt>Última exportação</dt><dd>{download?.date || 'Aguardando exportação'}</dd></div>
             </dl>
             {territory}
             <div className="risk-fields risk-export-fields">
