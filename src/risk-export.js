@@ -1,6 +1,6 @@
-import { apsTables, groupApsRows } from './risk-aps-report'
-import { columns, display } from './risk-data'
-import { groupReportRows, summaryColumns, summaryColumnLabels } from './risk-report'
+import { apsSummaryColumns, apsTables, groupApsRows, groupApsSummary } from './risk-aps-report.js'
+import { columns, display } from './risk-data.js'
+import { groupReportRows, summaryColumnLabels } from './risk-report.js'
 
 function sheetName(workbook, label) {
   const base = label.replace(/[\\/\[\]:*?]/g, ' ').trim().replace(/^'+|'+$/g, '') || 'Dados'
@@ -18,7 +18,7 @@ function fill(cell, rgb) {
   cell.fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + rgb } }
 }
 
-function writeSheet(workbook, name, { heading, headers, records, values, highlight }) {
+function writeSheet(workbook, name, { heading, headers, records, values, highlight, headerHeight = 34 }) {
   if (records.length + heading.length + 1 > 1048576) throw new Error('Limite de linhas do Excel excedido.')
   const headerRow = heading.length + 1
   const sheet = workbook.addWorksheet(sheetName(workbook, name), { views: [{ state: 'frozen', ySplit: headerRow }] })
@@ -37,7 +37,7 @@ function writeSheet(workbook, name, { heading, headers, records, values, highlig
     cell.alignment = { vertical: 'middle', wrapText: true }
     fill(cell, '123C93')
   })
-  sheet.getRow(headerRow).height = 34
+  sheet.getRow(headerRow).height = headerHeight
   const widths = headers.map(label => Math.min(42, Math.max(16, label.length + 4)))
   records.forEach((record, index) => {
     sheet.addRow(values(record)).eachCell({ includeEmpty: true }, (cell, col) => {
@@ -54,9 +54,9 @@ function writeSheet(workbook, name, { heading, headers, records, values, highlig
   return sheet
 }
 
-function addCharts(workbook, { charts, values }, scope) {
-  if (!charts.length && !values.length) return
-  const sheet = workbook.addWorksheet(sheetName(workbook, 'Gráficos'))
+function addCharts(workbook, { charts, values }, scope, isAps) {
+  if (!isAps && !charts.length && !values.length) return
+  const sheet = workbook.addWorksheet(sheetName(workbook, isAps ? 'Gráfico' : 'Gráficos'))
   ;[46, 16, 16, 17, 18, 18].forEach((width, index) => { sheet.getColumn(index + 1).width = width })
   const title = (row, text) => {
     sheet.mergeCells(row, 1, row, 6)
@@ -96,51 +96,58 @@ export async function exportWorkbook({ rows, files, visible, summaryVisible, sco
   const split = mode.startsWith('split') || (isAps && includeDetails)
   const grouped = split || (!isAps && mode !== 'patients')
   const groups = grouped ? groupReportRows(rows, files, mode, acceptsLocation) : []
-  let chartData
   if (grouped && !groups.length) throw new Error('Não há registros no recorte escolhido.')
   const headings = (title, location) => [title, 'UBS: ' + location.unit, 'Equipe: ' + location.team, 'Exportação: ' + date]
   const individualValue = (row, key) => {
     if (isAps && key === 'pregnancy') return row.activePregnancy
-    if (isAps && key === 'seniors') return row.age >= 60
-    if (isAps && key === 'women') return row.sex === 'F' && row.age >= 25 && row.age <= 64
     return row[key]
+  }
+  const individualHeader = key => {
+    if (isAps && key === 'pregnancy') return 'Gestantes'
+    if (isAps && key === 'homeCare') return 'Acamado/Domiciliado'
+    return columns[key]
   }
   const patients = (name, records, location, keys = visible) => writeSheet(workbook, name, {
     heading: headings(isAps ? 'Consolidação APS' : 'Perfil de risco por UBS', location),
-    headers: keys.map(key => isAps && key === 'pregnancy' ? 'Gestantes' : columns[key]),
+    headers: keys.map(individualHeader),
     records, values: record => keys.map(key => typeof record[key] === 'boolean' ? (individualValue(record, key) ? 'Sim' : '') : display(record, key)),
     highlight: (record, index) => individualValue(record, keys[index]) === true,
   })
   if (isAps) {
-    patients('Geral Individual', rows, scope, Object.keys(columns))
     const aggregates = groupApsRows(rows, files, mode, acceptsLocation, day)
-    const label = ({ key, label, keys }) => {
-      if (key === 'gdi') return 'Total Usuários Cadastrados'
-      if (key === 'pregnancy') return 'Gestantes'
-      return keys?.includes('pregnancy') ? label.replace('Gestantes / puérperas', 'Gestantes') : label
-    }
+    const consolidated = groupApsSummary(rows, files, mode, acceptsLocation)
     writeSheet(workbook, 'Geral Consolidado', {
-      heading: [...headings('Geral Consolidado', scope), 'Base: usuários cadastrados no GDI, sem puérperas. Idosos classificados pela idade.'],
-      headers: summaryColumns.map(label),
-      records: aggregates,
-      values: group => [group.unit, group.team, ...summaryColumns.slice(2).map(({ key }) => group.summary[key])],
+      heading: [...headings('Geral Consolidado', scope), 'Os cruzamentos de Acamado/Domiciliado usam os marcadores do Geral Individual e a idade registrada para 60 anos ou mais. Vínculos com múltiplas UBS ou equipes aparecem em linhas próprias.'],
+      headers: apsSummaryColumns.map(({ label }) => label),
+      records: consolidated,
+      values: group => [group.unit, group.team, ...apsSummaryColumns.slice(2).map(({ key }) => group.totals[key] ?? null)],
+      headerHeight: 65,
     })
-    for (const { name, headers, values } of apsTables) {
+    patients('Geral Individual', rows, scope, Object.keys(columns))
+    for (const { name, title = name, headers, values } of apsTables) {
       writeSheet(workbook, name, {
-        heading: [...headings(name, scope), 'Base: usuários cadastrados no GDI, sem puérperas. Ausência de marcador indica ausência no relatório importado. Faixas exigem dados válidos. Células vazias indicam fonte ausente ou classificação indisponível.'],
-        headers: ['UBS', 'Equipe', 'Total Usuários Cadastrados', ...headers],
+        heading: [...headings(title, scope), 'Base: usuários cadastrados no GDI, sem puérperas. Faixas exigem dados válidos. Células vazias indicam fonte ausente ou classificação indisponível.'],
+        headers: ['UBS', 'Equipe', ...headers],
         records: aggregates,
-        values: group => [group.unit, group.team, group.total, ...values(group)],
+        values: group => [group.unit, group.team, ...values(group)],
+        headerHeight: 40,
       })
     }
-    if (captureCharts) {
-      const base = aggregates.reduce((total, group) => total + group.total, 0)
-      chartData = summaryColumns.slice(2).filter(({ key, keys }) => !keys &&
-        aggregates.some(group => group.summary[key] != null)).map(column => ({
-          key: column.key, label: label(column), base,
-          count: aggregates.reduce((total, group) => total + (group.summary[column.key] ?? 0), 0),
-        }))
-    }
+    const base = consolidated.reduce((total, group) => total + (group.totals.gdi ?? 0), 0)
+    const chartData = apsSummaryColumns.slice(2).filter(({ key, keys }) => !keys &&
+      consolidated.some(group => group.totals[key] != null)).map(({ key, label }) => ({
+        key, label, base: key === 'homeCare' ? rows.length : base,
+        count: consolidated.reduce((total, group) => total + (group.totals[key] ?? 0), 0),
+      }))
+    const chart = captureCharts ? await captureCharts(chartData) : { charts: [], values: chartData }
+    addCharts(workbook, chart, scope, true)
+    writeSheet(workbook, 'Domiciliado e Acamado', {
+      heading: [...headings('Domiciliado/Acamado', scope), 'Base: pessoas marcadas no Geral Individual, inclusive sem cadastro no GDI. Cada pessoa com múltiplos vínculos é contada uma vez na linha da combinação de UBS e equipes.'],
+      headers: ['UBS', 'Equipe', 'Total somente Acamados/Domiciliados'],
+      records: consolidated,
+      values: group => [group.unit, group.team, group.totals.homeCare ?? null],
+      headerHeight: 40,
+    })
   } else if (mode === 'patients') patients('Usuários', rows, scope)
   if (split) {
     for (const group of groups) {
@@ -160,8 +167,8 @@ export async function exportWorkbook({ rows, files, visible, summaryVisible, sco
       }),
     })
   }
-  if (captureCharts) addCharts(workbook, await captureCharts(chartData), scope)
+  if (!isAps && captureCharts) addCharts(workbook, await captureCharts(), scope, false)
   const buffer = await workbook.xlsx.writeBuffer()
   const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
-  return { url, name: (isAps ? 'Consolidacao_APS_' : 'Perfil_de_risco_APS_') + day + '.xlsx' }
+  return { url, name: isAps ? 'Consolidado APS.xlsx' : 'Perfil_de_risco_APS_' + day + '.xlsx' }
 }

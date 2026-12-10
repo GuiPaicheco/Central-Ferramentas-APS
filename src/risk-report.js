@@ -1,4 +1,4 @@
-import { metrics, seniorLabel } from './risk-data'
+import { metrics, seniorLabel } from './risk-data.js'
 
 const groupMetrics = ['seniors', 'children', 'pregnancy', 'hypertension', 'diabetes', 'women']
 const shortLabels = { seniors: seniorLabel, children: 'Crianças', pregnancy: 'Gestantes / puérperas', hypertension: 'HAS', diabetes: 'Diabéticos', women: 'Mulheres' }
@@ -23,7 +23,7 @@ export const summaryColumnLabels = Object.fromEntries(summaryColumns.map(({ key,
 const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
 const byTeam = mode => mode.endsWith('team')
 
-export function groupReportRows(rows, files, mode, acceptsLocation) {
+export function groupReportRows(rows, files, mode, acceptsLocation, { collectRows = true } = {}) {
   const teamMode = byTeam(mode)
   const groups = new Map()
   const available = new Set(files.map(file => file.source))
@@ -48,7 +48,7 @@ export function groupReportRows(rows, files, mode, acceptsLocation) {
         groups.set(key, { unit: location.unit, team: teamMode ? location.team : '', rows: [], totals })
       }
       const group = groups.get(key)
-      group.rows.push(row)
+      if (collectRows) group.rows.push(row)
       const records = recordsByGroup.get(key) ?? []
       const sources = new Set(records.map(record => record.source))
       for (const record of records) if (Object.hasOwn(group.totals, record.source)) group.totals[record.source]++
