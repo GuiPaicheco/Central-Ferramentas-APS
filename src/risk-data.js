@@ -3,7 +3,7 @@ export const seniorLabel = 'Idoso ≥ 60 anos'
 export const sources = {
   gdi: 'GDI · Cadastro de usuários',
   children: 'Crianças ≤ 2 anos',
-  pregnancy: 'Gestante e puérpera',
+  pregnancy: 'Gestante ≤ 41 semanas',
   diabetes: 'Pessoa com diabetes',
   hypertension: 'Pessoa com hipertensão',
   seniors: seniorLabel,
