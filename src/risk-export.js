@@ -1,6 +1,6 @@
 import { apsTables, groupApsRows } from './risk-aps-report'
 import { columns, display } from './risk-data'
-import { groupReportRows, summaryColumnLabels } from './risk-report'
+import { groupReportRows, summaryColumns, summaryColumnLabels } from './risk-report'
 
 function sheetName(workbook, label) {
   const base = label.replace(/[\\/\[\]:*?]/g, ' ').trim().replace(/^'+|'+$/g, '') || 'Dados'
@@ -76,7 +76,7 @@ function addChart(workbook, chart) {
   widths.forEach((value, index) => { sheet.getColumn(index + 1).width = value })
 }
 
-export async function exportWorkbook({ rows, files, visible, summaryVisible, scope, mode, reportType, acceptsLocation, chart, date, day }) {
+export async function exportWorkbook({ rows, files, visible, summaryVisible, scope, mode, reportType, acceptsLocation, chart, includeChart, date, day }) {
   const { default: ExcelJS } = await import('exceljs')
   const workbook = new ExcelJS.Workbook()
   const isAps = reportType === 'aps'
@@ -85,21 +85,56 @@ export async function exportWorkbook({ rows, files, visible, summaryVisible, sco
   const groups = grouped ? groupReportRows(rows, files, mode, acceptsLocation) : []
   if (grouped && !groups.length) throw new Error('Não há registros no recorte escolhido.')
   const headings = (title, location) => [title, 'UBS: ' + location.unit, 'Equipe: ' + location.team, 'Exportação: ' + date]
+  const individualValue = (row, key) => {
+    if (isAps && key === 'pregnancy') return row.activePregnancy
+    if (isAps && key === 'seniors') return row.age >= 60
+    if (isAps && key === 'women') return row.sex === 'F' && row.age >= 25 && row.age <= 64
+    return row[key]
+  }
   const patients = (name, records, location, keys = visible) => writeSheet(workbook, name, {
     heading: headings(isAps ? 'Consolidação APS' : 'Perfil de risco por UBS', location),
     headers: keys.map(key => isAps && key === 'pregnancy' ? 'Gestantes' : columns[key]),
-    records, values: record => keys.map(key => isAps && key === 'pregnancy' ? (record.activePregnancy ? 'Sim' : '') : display(record, key)),
-    highlight: (record, index) => (isAps && keys[index] === 'pregnancy' ? record.activePregnancy : record[keys[index]]) === true,
+    records, values: record => keys.map(key => typeof record[key] === 'boolean' ? (individualValue(record, key) ? 'Sim' : '') : display(record, key)),
+    highlight: (record, index) => individualValue(record, keys[index]) === true,
   })
   if (isAps) {
-    patients('Geral', rows, scope, Object.keys(columns))
+    patients('Geral Individual', rows, scope, Object.keys(columns))
     const aggregates = groupApsRows(rows, files, mode, acceptsLocation, day)
+    const label = ({ key, label, keys }) => {
+      if (key === 'gdi') return 'Total Usuários Cadastrados'
+      if (key === 'pregnancy') return 'Gestantes'
+      return keys?.includes('pregnancy') ? label.replace('Gestantes / puérperas', 'Gestantes') : label
+    }
+    writeSheet(workbook, 'Geral Consolidado', {
+      heading: [...headings('Geral Consolidado', scope), 'Base: usuários cadastrados no GDI, sem puérperas. Idosos classificados pela idade.'],
+      headers: summaryColumns.map(label),
+      records: aggregates,
+      values: group => [group.unit, group.team, ...summaryColumns.slice(2).map(({ key }) => group.summary[key])],
+    })
     for (const { name, headers, values } of apsTables) {
       writeSheet(workbook, name, {
         heading: [...headings(name, scope), 'Base: usuários cadastrados no GDI, sem puérperas. Ausência de marcador indica ausência no relatório importado. Faixas exigem dados válidos. Células vazias indicam fonte ausente ou classificação indisponível.'],
         headers: ['UBS', 'Equipe', 'Total Usuários Cadastrados', ...headers],
         records: aggregates,
         values: group => [group.unit, group.team, group.total, ...values(group)],
+      })
+    }
+    if (includeChart) {
+      const base = aggregates.reduce((total, group) => total + group.total, 0)
+      const indicators = summaryColumns.slice(2, 9).filter(({ key }) => aggregates.some(group => group.summary[key] != null))
+      const sheet = writeSheet(workbook, 'Gráfico', {
+        heading: [...headings('Indicadores da Consolidação APS', scope), 'Os totais somam os grupos exibidos no Geral Consolidado.'],
+        headers: ['Indicador', 'Quantidade', 'Base', 'Percentual'],
+        records: indicators,
+        values: column => {
+          const count = aggregates.reduce((total, group) => total + (group.summary[column.key] ?? 0), 0)
+          return [label(column), count, base, base ? count / base : null]
+        },
+      })
+      sheet.getColumn(4).numFmt = '0.0%'
+      if (indicators.length) sheet.addConditionalFormatting({
+        ref: 'D7:D' + (6 + indicators.length),
+        rules: [{ type: 'dataBar', cfvo: [{ type: 'num', value: 0 }, { type: 'num', value: 1 }], color: 'FF4472C4' }],
       })
     }
   } else if (mode === 'patients') patients('Usuários', rows, scope)

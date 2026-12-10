@@ -1,4 +1,5 @@
 import { seniorLabel } from './risk-data'
+import { summaryColumns } from './risk-report'
 
 const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
 
@@ -11,7 +12,7 @@ function completedMonths(birth, today) {
 function countUser(group, row, sources, pregnancy, weeks, day) {
   const has = sources.has('hypertension')
   const dm = sources.has('diabetes')
-  const senior = sources.has('seniors')
+  const senior = row.age >= 60
   const child = sources.has('children')
   const groups = Number(has) + Number(dm) + Number(senior) + Number(child) + Number(pregnancy)
   const months = completedMonths(row.birth, day)
@@ -21,7 +22,8 @@ function countUser(group, row, sources, pregnancy, weeks, day) {
   group.has[2] += Number(has && dm)
   group.dm[0] += Number(!dm)
   group.dm[1] += Number(dm && groups === 1)
-  group.idosos[0] += Number(!senior)
+  group.idosos[0] += Number(row.age != null && !senior)
+  group.idosos[5] += Number(row.age == null)
   group.idosos[1] += Number(senior && groups === 1)
   group.idosos[2] += Number(senior && has)
   group.idosos[3] += Number(senior && dm)
@@ -43,10 +45,21 @@ function countUser(group, row, sources, pregnancy, weeks, day) {
     group.women[3] += Number(inRange(25))
     group.knownWomen++
   }
+
+  sources.delete('seniors')
+  sources.delete('pregnancy')
+  sources.delete('women')
+  if (senior) sources.add('seniors')
+  if (pregnancy) sources.add('pregnancy')
+  if (row.sex === 'F' && months >= 300 && months < 780) sources.add('women')
+  for (const { key, keys } of summaryColumns) {
+    if (group.summary[key] != null && (keys ?? [key]).every(source => sources.has(source))) group.summary[key]++
+  }
 }
 
 export function groupApsRows(rows, files, mode, acceptsLocation, day) {
   const available = new Set(files.map(file => file.source))
+  const availableIndicators = new Set([...available, 'seniors', 'women'])
   const byUnit = mode.endsWith('-unit')
   const groups = new Map()
   for (const row of rows) {
@@ -63,7 +76,9 @@ export function groupApsRows(rows, files, mode, acceptsLocation, day) {
       if (!sources.has('gdi')) continue
       if (!groups.has(key)) groups.set(key, {
         unit: unit || 'Sem UBS informada', team: byUnit ? 'Todas as equipes' : team || 'Sem equipe informada',
-        total: 0, available, has: [0, 0, 0], dm: [0, 0], idosos: [0, 0, 0, 0, 0],
+        total: 0, available, has: [0, 0, 0], dm: [0, 0], idosos: [0, 0, 0, 0, 0, 0],
+        summary: Object.fromEntries(summaryColumns.slice(2).map(({ key, keys }) =>
+          [key, (keys ?? [key]).every(source => availableIndicators.has(source)) ? 0 : null])),
         children: [0, 0, 0, 0], pregnancy: [0, 0, 0, 0, 0], women: [0, 0, 0, 0], knownWomen: 0,
       })
       const active = records.filter(record => record.source === 'pregnancy' && record.activePregnancy)
@@ -92,10 +107,9 @@ export const apsTables = [
   {
     name: seniorLabel,
     headers: [`Total sem ${seniorLabel}`, `Total somente ${seniorLabel}`, `Total ${seniorLabel} + HAS`,
-      `Total ${seniorLabel} + DM`, `Total ${seniorLabel} + DM + HAS`],
-    values: g => [when(g, g.idosos[0], 'seniors'), when(g, g.idosos[1], 'seniors'),
-      when(g, g.idosos[2], 'seniors', 'hypertension'), when(g, g.idosos[3], 'seniors', 'diabetes'),
-      when(g, g.idosos[4], 'seniors', 'hypertension', 'diabetes')],
+      `Total ${seniorLabel} + DM`, `Total ${seniorLabel} + DM + HAS`, 'Sem idade válida'],
+    values: g => [g.idosos[0], g.idosos[1], when(g, g.idosos[2], 'hypertension'),
+      when(g, g.idosos[3], 'diabetes'), when(g, g.idosos[4], 'hypertension', 'diabetes'), g.idosos[5]],
   },
   {
     name: 'Crianças',
@@ -112,7 +126,7 @@ export const apsTables = [
   {
     name: 'Mulheres',
     headers: ['Total que não são mulheres de 09 a 64 anos', 'Total que não são mulheres de 25 a 64 anos',
-      'Total que são mulheres de 09 a 64 anos', 'Total que são mulheres de 25 a 64 anos'],
-    values: g => g.knownWomen ? g.women : [null, null, null, null],
+      'Total que são mulheres de 09 a 64 anos', 'Total que são mulheres de 25 a 64 anos', 'Sem sexo ou idade válidos'],
+    values: g => [...(g.knownWomen ? g.women : [null, null, null, null]), g.total - g.knownWomen],
   },
 ]

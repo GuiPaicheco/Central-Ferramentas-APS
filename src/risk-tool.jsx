@@ -292,7 +292,7 @@ export default function RiskTool() {
       const date = new Date()
       const { exportWorkbook } = await import('./risk-export')
       let chart
-      if (includeChart) {
+      if (includeChart && !isAps) {
         const node = document.getElementById('risk-indicator-chart')
         if (!node) throw new Error('Gráfico indisponível neste recorte.')
         const { toCanvas } = await import('html-to-image')
@@ -308,7 +308,7 @@ export default function RiskTool() {
         }
       }
       const file = await exportWorkbook({
-        rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, reportType, acceptsLocation, chart,
+        rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, reportType, acceptsLocation, chart, includeChart,
         date: dateTime.format(date), day: localDate(date),
       })
       setDownload({ ...file, date: dateTime.format(date) })
@@ -500,7 +500,7 @@ export default function RiskTool() {
               <label className="risk-export-checkbox"><input type="checkbox" checked={includeChart}
                 onChange={event => setIncludeChart(event.target.checked)} /> Incluir gráfico como aba</label>
             </div>
-            {isAps ? <p className="risk-muted">A aba Geral inclui todas as colunas. As abas de indicadores usam os usuários cadastrados no GDI. Puérperas ficam fora da Consolidação APS.</p> : isSummary ? <div className="risk-column-settings">
+            {isAps ? <p className="risk-muted">A aba Geral Individual inclui todas as colunas. O Geral Consolidado e as abas de indicadores usam os usuários cadastrados no GDI. Puérperas ficam fora da Consolidação APS.</p> : isSummary ? <div className="risk-column-settings">
               <p className="risk-muted">Escolha as colunas do consolidado e use as setas para ajustar a ordem.</p>
               <button type="button" className="risk-button" onClick={() => setSummaryOrder(defaultSummaryColumns)}>
                 <RotateCcw size={15} /> Restaurar colunas do consolidado
