@@ -10,7 +10,7 @@ import './risk.css'
 const defaultColumns = Object.keys(columns)
 const defaultSummaryColumns = summaryColumns.map(column => column.key)
 const exportModes = [
-  ['patients', 'Uma aba com todos os pacientes'],
+  ['patients', 'Uma aba com todos os usuários'],
   ['split-team', 'Abas separadas por equipe'],
   ['split-unit', 'Abas separadas por UBS'],
   ['summary-team', 'Consolidado por equipe'],
@@ -283,7 +283,7 @@ export default function RiskTool() {
         <div className="shell">
           <p className="text-sm font-semibold text-blue-100">Sistemas Internos · Perfil de risco por UBS</p>
           <h1 className="risk-title font-bold tracking-tight">Planilha - Painel</h1>
-          <p className="risk-intro max-w-2xl text-blue-100">Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada paciente em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.</p>
+          <p className="risk-intro max-w-2xl text-blue-100">Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada usuário em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.</p>
         </div>
       </section>
       <div className="shell risk-stack">
@@ -340,7 +340,7 @@ export default function RiskTool() {
           </div>{rows.length > 0 && <Territory locations={locations} unassignedLocations={unassignedLocations} hasUnassigned={unassigned.length > 0} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
           {conditionOptions.length > 0 && <fieldset className="risk-condition-filter">
             <legend>Filtrar por condição ou grupo</legend>
-            <p className="risk-muted">Ao marcar mais de uma opção, serão exibidos os pacientes que atendem a todas.</p>
+            <p className="risk-muted">Ao marcar mais de uma opção, serão exibidos os usuários que atendem a todas.</p>
             <div className="risk-condition-options">
               {conditionOptions.map(key => <button key={key} type="button" className="risk-button"
                 aria-pressed={activeConditions.includes(key)} onClick={() => {
