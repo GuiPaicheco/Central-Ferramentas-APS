@@ -350,18 +350,15 @@ export function consolidate(files, today) {
   return result
 }
 
-export function countMetrics(rows, files, { unit = '', team = '' } = {}) {
+export function countMetrics(rows, files, { unit = '', team = '', acceptsLocation = territoryFilter(unit ? [unit] : [], team ? [team] : []) } = {}) {
   const available = new Set(files.map(file => file.source))
   const counts = Object.fromEntries(Object.keys(metrics).map(key => [
     key, (key === 'homeCare' ? files.some(file => file.hasHomeCare) : available.has(key)) ? 0 : null,
   ]))
   counts.activePregnancy = 0
-  const matchesScope = record =>
-    (unit === NO_UNIT_FILTER ? !record.unit : !unit || record.unit === unit) &&
-    (!team || record.team === team)
   for (const row of rows) {
     for (const record of row.sourceRecords) {
-      if (!matchesScope(record)) continue
+      if (!acceptsLocation(record)) continue
       if (counts[record.source] !== null) counts[record.source]++
       if (record.source === 'pregnancy' && record.activePregnancy) counts.activePregnancy++
     }
@@ -377,12 +374,23 @@ export const display = (row, key) => typeof row[key] === 'boolean' ? (row[key] ?
 
 export const NO_UNIT_FILTER = '__sem_ubs_informada__'
 
-export function filterPatients(rows, { unit, team, conditions, available }) {
+export const territoryTeamKey = ({ unit, team }) => JSON.stringify([unit || '', team])
+
+export function territoryFilter(units, teams) {
+  const selectedUnits = new Set(units)
+  const selectedTeams = new Set(teams)
+  return location =>
+    (!selectedUnits.size || selectedUnits.has(location.unit || NO_UNIT_FILTER)) &&
+    (!selectedTeams.size || selectedTeams.has(location.team) || selectedTeams.has(territoryTeamKey(location)))
+}
+
+export function filterPatients(rows, { unit, team, units = unit ? [unit] : [], teams = team ? [team] : [], conditions, available }) {
   const active = conditions.filter(key => available.includes(key))
+  const acceptsLocation = territoryFilter(units, teams)
+  const includesUnassigned = units.includes(NO_UNIT_FILTER)
   return rows.filter(row =>
-    (unit === NO_UNIT_FILTER
-      ? !row.unit && (!team || row.locations.some(location => location.team === team))
-      : ((!unit && !team) || row.locations.some(location =>
-          (!unit || location.unit === unit) && (!team || location.team === team)))) &&
+    ((!units.length && !teams.length) ||
+      row.locations.some(location => (location.unit || !units.length || !row.unit) && acceptsLocation(location)) ||
+      (includesUnassigned && !teams.length && !row.unit)) &&
     active.every(key => row[key] === true))
 }

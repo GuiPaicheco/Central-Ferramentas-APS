@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, 
 import { Brand } from './dashboard'
 import IndicatorChart from './risk-indicator-chart'
 import { summaryColumns, summaryColumnLabels } from './risk-report'
-import { sources, metrics, columns, findHeader, collectRecords, readHomeCareReport, consolidate, countMetrics, filterPatients, NO_UNIT_FILTER, localDate, display } from './risk-data'
+import { sources, metrics, columns, findHeader, collectRecords, readHomeCareReport, consolidate, countMetrics, filterPatients, territoryFilter, territoryTeamKey, NO_UNIT_FILTER, localDate, display } from './risk-data'
 import './styles.css'
 import './risk.css'
 
@@ -90,18 +90,37 @@ async function loadImport(file, source) {
   }
 }
 
-function Territory({ locations, unassignedLocations, hasUnassigned, unit, team, setUnit, setTeam }) {
-  const units = [...new Set(locations.map(location => location.unit).filter(Boolean))].sort(collator.compare)
-  const teamLocations = unit === NO_UNIT_FILTER ? unassignedLocations : locations.filter(location => !unit || location.unit === unit)
-  const teams = [...new Set(teamLocations.map(location => location.team).filter(Boolean))].sort(collator.compare)
-  return <div className="risk-fields">
-    <label>UBS<select value={unit} onChange={event => { setUnit(event.target.value); setTeam('') }}>
-      <option value="">Todas as UBS</option>{units.map(value => <option key={value}>{value}</option>)}
-      {hasUnassigned && <option value={NO_UNIT_FILTER}>Sem UBS informada</option>}
-    </select></label>
-    <label>Equipe<select value={team} onChange={event => setTeam(event.target.value)}>
-      <option value="">Todas as equipes</option>{teams.map(value => <option key={value}>{value}</option>)}
-    </select></label>
+function TerritoryOptions({ label, allLabel, options, selected, onChange }) {
+  return <details className="risk-territory-options">
+    <summary>{label} · {selected.length ? `${selected.length} selecionadas` : allLabel}</summary>
+    <div className="risk-territory-list" role="group" aria-label={label}>
+      <button type="button" className="risk-button" onClick={() => onChange([])} disabled={!selected.length}>{allLabel}</button>
+      {options.map(({ value, text }) => <label key={value}>
+        <input type="checkbox" checked={selected.includes(value)} onChange={event =>
+          onChange(event.target.checked ? [...selected, value] : selected.filter(item => item !== value))} />
+        {text}
+      </label>)}
+    </div>
+  </details>
+}
+
+function teamOptions(locations, units) {
+  const matchesUnit = territoryFilter(units, [])
+  const teams = new Map()
+  for (const location of locations) {
+    if (!location.team || !matchesUnit(location)) continue
+    teams.set(territoryTeamKey(location), `${location.team} · ${location.unit || 'Sem UBS informada'}`)
+  }
+  return [...teams].map(([value, text]) => ({ value, text })).sort((a, b) => collator.compare(a.text, b.text))
+}
+
+function Territory({ locations, hasUnassigned, units, teams, onUnitsChange, onTeamsChange }) {
+  const unitOptions = [...new Set(locations.map(location => location.unit).filter(Boolean))]
+    .sort(collator.compare).map(value => ({ value, text: value }))
+  if (hasUnassigned) unitOptions.push({ value: NO_UNIT_FILTER, text: 'Sem UBS informada' })
+  return <div className="risk-fields risk-territory">
+    <TerritoryOptions label="UBS" allLabel="Todas as UBS" options={unitOptions} selected={units} onChange={onUnitsChange} />
+    <TerritoryOptions label="Equipes" allLabel="Todas as equipes" options={teamOptions(locations, units)} selected={teams} onChange={onTeamsChange} />
   </div>
 }
 
@@ -119,8 +138,8 @@ export default function RiskTool() {
   const [error, setError] = useState('')
   const [columnOrder, setColumnOrder] = useState(defaultColumns)
   const [sort, setSort] = useState({ key: 'name', direction: 1 })
-  const [unit, setUnit] = useState('')
-  const [team, setTeam] = useState('')
+  const [units, setUnits] = useState([])
+  const [teams, setTeams] = useState([])
   const [conditions, setConditions] = useState([])
   const [page, setPage] = useState(0)
   const [exported, setExported] = useState(null)
@@ -142,18 +161,18 @@ export default function RiskTool() {
   const sortKey = visible.includes(sort.key) ? sort.key : visible[0]
   const locations = useMemo(() => rows.flatMap(row => row.locations), [rows])
   const unassigned = useMemo(() => rows.filter(row => !row.unit), [rows])
-  const unassignedLocations = useMemo(() => unassigned.flatMap(row => row.locations), [unassigned])
+  const acceptsLocation = useMemo(() => territoryFilter(units, teams), [units, teams])
   const conditionOptions = available.filter(key => key !== 'gdi' && Object.hasOwn(metrics, key))
   const activeConditions = conditions.filter(key => conditionOptions.includes(key))
-  const filtered = useMemo(() => filterPatients(rows, { unit, team, conditions, available }),
-    [rows, unit, team, conditions, available])
+  const filtered = useMemo(() => filterPatients(rows, { units, teams, conditions, available }),
+    [rows, units, teams, conditions, available])
   const sorted = useMemo(() => [...filtered].sort((a, b) => {
     const left = sortKey === 'birth' ? a.birth : display(a, sortKey)
     const right = sortKey === 'birth' ? b.birth : display(b, sortKey)
     if (!left || !right) return Number(!left) - Number(!right)
     return sort.direction * collator.compare(left, right)
   }), [filtered, sortKey, sort.direction])
-  const counts = useMemo(() => countMetrics(filtered, files, { unit, team }), [filtered, files, unit, team])
+  const counts = useMemo(() => countMetrics(filtered, files, { acceptsLocation }), [filtered, files, acceptsLocation])
   const availableMetrics = Object.entries(metrics).filter(([key]) => counts[key] !== null)
   const usesGdiBase = counts.gdi !== null
   const percentBase = usesGdiBase ? counts.gdi : filtered.length
@@ -165,11 +184,30 @@ export default function RiskTool() {
   const birthReview = filtered.filter(row => row.review && !row.identityReview).length
   const pages = Math.max(1, Math.ceil(sorted.length / pageSize))
   const current = Math.min(page, pages - 1)
-  const selectedLocations = filtered.flatMap(row => row.locations)
-    .filter(location => (!unit || (unit === NO_UNIT_FILTER ? !location.unit : location.unit === unit)) && (!team || location.team === team))
-  const scope = Object.fromEntries(['unit', 'team'].map(key => [key,
-    [...new Set(selectedLocations.map(location => location[key]).filter(Boolean))].sort(collator.compare).join(' · ') || 'Não informada',
-  ]))
+  const scope = useMemo(() => {
+    const unitNames = new Set()
+    const teamNames = new Set()
+    for (const row of filtered) {
+      if (!row.unit && !teams.length) unitNames.add('Sem UBS informada')
+      for (const location of row.locations) {
+        if (!acceptsLocation(location)) continue
+        if (location.unit) unitNames.add(location.unit)
+        if (location.team) teamNames.add(location.team)
+      }
+    }
+    return {
+      unit: [...unitNames].sort(collator.compare).join(' · ') || 'Não informada',
+      team: [...teamNames].sort(collator.compare).join(' · ') || 'Não informada',
+    }
+  }, [filtered, teams, acceptsLocation])
+
+  const territory = rows.length > 0 && <Territory locations={locations} hasUnassigned={unassigned.length > 0}
+    units={units} teams={teams} onUnitsChange={next => {
+      const allowedTeams = new Set(teamOptions(locations, next).map(option => option.value))
+      setUnits(next)
+      setTeams(previous => previous.filter(key => allowedTeams.has(key)))
+      setPage(0)
+    }} onTeamsChange={next => { setTeams(next); setPage(0) }} />
 
   async function importFiles(selection, source) {
     setBusy(true)
@@ -208,8 +246,8 @@ export default function RiskTool() {
     setConditions(previous => previous.filter(key => remaining.some(file =>
       key === 'homeCare' ? file.hasHomeCare : file.source === key)))
     setPage(0)
-    setUnit('')
-    setTeam('')
+    setUnits([])
+    setTeams([])
   }
 
   function moveColumn(from, to) {
@@ -248,8 +286,6 @@ export default function RiskTool() {
           values: availableMetrics.map(([key, label]) => [label, counts[key], percentBase]),
         }
       }
-      const acceptsLocation = location =>
-        (unit === NO_UNIT_FILTER ? !location.unit : !unit || location.unit === unit) && (!team || team === location.team)
       await exportWorkbook({
         rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, acceptsLocation, chart,
         date: dateTime.format(date), day: localDate(date),
@@ -337,7 +373,7 @@ export default function RiskTool() {
         <section className="risk-panel risk-preview" aria-labelledby="table-title">
           <div className="risk-heading"><div><h2 id="table-title">Prévia da planilha</h2>
             <p className="risk-muted" aria-live="polite">{number.format(sorted.length)} linhas no recorte{review ? ' · ' + number.format(review) + ' linhas para revisar' : ''}{birthReview ? ' · ' + number.format(birthReview) + ' com nascimento divergente' : ''}.</p>
-          </div>{rows.length > 0 && <Territory locations={locations} unassignedLocations={unassignedLocations} hasUnassigned={unassigned.length > 0} unit={unit} team={team} setUnit={value => { setUnit(value); setPage(0) }} setTeam={value => { setTeam(value); setPage(0) }} />}</div>
+          </div>{territory}</div>
           {conditionOptions.length > 0 && <fieldset className="risk-condition-filter">
             <legend>Filtrar por condição ou grupo</legend>
             <p className="risk-muted">Ao marcar mais de uma opção, serão exibidos os usuários que atendem a todas.</p>
@@ -358,7 +394,7 @@ export default function RiskTool() {
               {' Os indicadores das planilhas contam as linhas de origem no recorte, inclusive as que precisam de revisão.'}
               {' Uma pessoa pode aparecer em mais de um grupo.'}
             </p>
-            {!unit && unassignedCount > 0 && <p className="risk-muted mb-3">
+            {!units.length && unassignedCount > 0 && <p className="risk-muted mb-3">
               Este recorte inclui {number.format(unassignedCount)} {unassignedCount === 1 ? 'registro sem UBS informada' : 'registros sem UBS informada'}.
               Esses registros ficam disponíveis no filtro “Sem UBS informada”.
             </p>}
@@ -371,7 +407,7 @@ export default function RiskTool() {
             </div>
             <IndicatorChart metrics={availableMetrics} counts={counts} total={percentBase}
               detail={percentageDetail} today={today} history={indicatorHistory} setHistory={setIndicatorHistory}
-              scopeKey={JSON.stringify([unit, team, [...activeConditions].sort(), usesGdiBase])} />
+              scopeKey={JSON.stringify([[...units].sort(), [...teams].sort(), [...activeConditions].sort(), usesGdiBase])} />
           </section>}
           {sorted.length > 0 && <div className="risk-mobile-sort risk-fields">
             <label>Ordenar por<select value={sortKey} onChange={event => { setSort({ ...sort, key: event.target.value }); setPage(0) }}>
@@ -416,6 +452,7 @@ export default function RiskTool() {
               <div><dt>UBS</dt><dd>{scope.unit}</dd></div><div><dt>Equipe</dt><dd>{scope.team}</dd></div>
               <div><dt>Última exportação</dt><dd>{exported || 'Aguardando exportação'}</dd></div>
             </dl>
+            {territory}
             <div className="risk-fields risk-export-fields">
               <label>Organização das abas<select value={exportMode} onChange={event => setExportMode(event.target.value)}>
                 {exportModes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}

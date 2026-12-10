@@ -156,3 +156,10 @@
 .risk-export-fields { margin-block: .7rem; }
 .risk-export-fields .risk-export-checkbox { display: flex; align-items: center; align-self: end; gap: .45rem; min-height: 2.3rem; }
 .risk-export-fields .risk-export-checkbox input { width: 1.05rem; height: 1.05rem; }
+
+.risk-territory { display: flex; flex-wrap: wrap; gap: .5rem; }
+.risk-territory-options { min-width: min(12rem, 100%); max-width: 100%; }
+.risk-territory-options summary { cursor: pointer; padding: .45rem .6rem; border: 1px solid #cbd5e1; border-radius: .45rem; background: #fff; font-size: .8rem; font-weight: 650; }
+.risk-territory-list { display: grid; gap: .35rem; max-height: 15rem; overflow: auto; padding: .4rem; }
+.risk-territory-list label { display: flex; align-items: baseline; gap: .45rem; padding: .2rem; }
+.risk-territory-list input { flex: none; }
