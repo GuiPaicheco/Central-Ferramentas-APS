@@ -1,5 +1,5 @@
 export const sources = {
-  gdi: 'GDI · Cadastro de pacientes',
+  gdi: 'GDI · Cadastro de usuários',
   children: 'Desenvolvimento infantil',
   pregnancy: 'Gestante e puérpera',
   diabetes: 'Pessoa com diabetes',
@@ -17,7 +17,7 @@ export const metrics = {
 }
 
 export const columns = {
-  name: 'Paciente', cpf: 'CPF', cns: 'CNS', birth: 'Nascimento', age: 'Idade',
+  name: 'Usuário', cpf: 'CPF', cns: 'CNS', birth: 'Nascimento', age: 'Idade',
   unit: 'UBS', team: 'Equipe', area: 'Área', microarea: 'Microárea', ...metrics, review: 'Vinculação',
 }
 
