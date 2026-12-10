@@ -529,10 +529,10 @@ export default function RiskTool() {
               {isAps && <label className="risk-export-checkbox"><input type="checkbox" checked={includeDetails}
                 onChange={event => setIncludeDetails(event.target.checked)} /> Criar abas individuais por {summaryLayout.endsWith('-unit') ? 'UBS' : 'equipe'}</label>}
               <label className="risk-export-checkbox"><input type="checkbox" checked={includeChart}
-                onChange={event => setIncludeChart(event.target.checked)} /> Incluir aba Gráficos</label>
+                onChange={event => setIncludeChart(event.target.checked)} /> {isAps ? 'Incluir imagens dos gráficos' : 'Incluir aba Gráficos'}</label>
             </div>
             {includeChart && <p className="risk-muted">Os gráficos do recorte saem juntos no Excel. Os históricos exigem registros em pelo menos duas datas.</p>}
-            {isAps ? <p className="risk-muted">A aba Geral Individual inclui todas as colunas. O Geral Consolidado e as abas de indicadores usam os usuários cadastrados no GDI. Puérperas ficam fora da Consolidação APS.</p> : isSummary ? <div className="risk-column-settings">
+            {isAps ? <p className="risk-muted">A aba Geral Individual inclui todas as colunas. As abas temáticas de saúde usam o GDI e excluem puérperas. O Geral Consolidado cruza as fontes importadas. Domiciliado e Acamado também inclui pessoas identificadas sem cadastro no GDI.</p> : isSummary ? <div className="risk-column-settings">
               <p className="risk-muted">Escolha as colunas do consolidado e use as setas para ajustar a ordem.</p>
               <button type="button" className="risk-button" onClick={() => setSummaryOrder(defaultSummaryColumns)}>
                 <RotateCcw size={15} /> Restaurar colunas do consolidado
