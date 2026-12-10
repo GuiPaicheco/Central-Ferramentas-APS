@@ -98,7 +98,7 @@ export async function exportWorkbook({ rows, files, visible, summaryVisible, sco
     const name = mode.endsWith('team') ? 'Consolidado por equipe' : 'Consolidado por UBS'
     writeSheet(workbook, name, {
       heading: [...headings(name, scope), 'Indicadores simples contam linhas de origem. Combinações contam pessoas vinculadas com todos os indicadores na mesma UBS ou equipe. Células vazias indicam fonte não importada.'],
-      headers: summaryVisible.map(key => summaryColumnLabels[key]), records: groups,
+      headers: summaryVisible.map(key => key === 'seniors' ? 'Idosos >= 60' : summaryColumnLabels[key]), records: groups,
       values: group => summaryVisible.map(key => {
         if (key === 'unit') return group.unit || 'Sem UBS informada'
         if (key === 'team') return group.team || 'Sem equipe informada'
