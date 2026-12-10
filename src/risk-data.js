@@ -6,6 +6,7 @@ export const sources = {
   hypertension: 'Pessoa com hipertensão',
   seniors: 'Pessoa idosa',
   women: 'Mulher · Prevenção do câncer',
+  homeCareReport: 'Lista de domiciliados e acamados',
 }
 
 export const metrics = {
@@ -232,6 +233,34 @@ export function collectRecords(start, end, cell, mapping, date1904, source) {
     })
   }
   return records
+}
+
+export function readHomeCareReport(range, cell, date1904) {
+  const records = []
+  let columns
+  for (let row = range.s.r; row <= range.e.r; row++) {
+    const entry = columns && clean(cell(row, columns.name)).match(/^\d+\s*-\s*\d+\s+[-–—]\s*(\S.*)$/)
+    if (entry) {
+      records.push({
+        name: entry[1].trim(),
+        cpf: '',
+        cns: identifier(cell(row, columns.cns), 15),
+        birth: birthDate(cell(row, columns.birth), date1904),
+        unit: '', team: '', area: '', microarea: '',
+        source: 'homeCareReport', homeCare: true, activePregnancy: false,
+      })
+      continue
+    }
+    const headings = new Map()
+    for (let column = range.s.c; column <= range.e.c; column++) {
+      const heading = normalize(cell(row, column))
+      if (heading) headings.set(heading, column)
+    }
+    if (!headings.has('usuario do servico') || !headings.has('cartao sus') ||
+        !headings.has('data nasc')) continue
+    columns = { name: headings.get('usuario do servico'), cns: headings.get('cartao sus'), birth: headings.get('data nasc') }
+  }
+  return columns ? records : null
 }
 
 const unique = items => [...new Set(items.filter(Boolean))]

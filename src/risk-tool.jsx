@@ -3,7 +3,7 @@ import { ArrowLeft, ArrowUp, ArrowDown, ArrowUpDown, Download, FileSpreadsheet, 
 import { Brand } from './dashboard'
 import IndicatorChart from './risk-indicator-chart'
 import { summaryColumns, summaryColumnLabels } from './risk-report'
-import { sources, metrics, columns, findHeader, collectRecords, consolidate, countMetrics, filterPatients, NO_UNIT_FILTER, localDate, display } from './risk-data'
+import { sources, metrics, columns, findHeader, collectRecords, readHomeCareReport, consolidate, countMetrics, filterPatients, NO_UNIT_FILTER, localDate, display } from './risk-data'
 import './styles.css'
 import './risk.css'
 
@@ -41,6 +41,8 @@ async function loadImport(file, source) {
   const workbook = reader.read(data, { type: isText ? 'string' : 'array', raw: true, cellDates: true, dense: true })
   const date1904 = Boolean(workbook.Workbook?.WBProps?.date1904)
   let best = null
+  const homeCareRecords = []
+  let recognizedHomeCare = false
   for (const sheet of workbook.SheetNames) {
     const worksheet = workbook.Sheets[sheet]
     if (!worksheet['!ref']) continue
@@ -49,6 +51,15 @@ async function loadImport(file, source) {
     const cell = dense
       ? (row, column) => dense[row]?.[column]?.v
       : (row, column) => worksheet[reader.utils.encode_cell({ r: row, c: column })]?.v
+
+    if (source === 'homeCareReport') {
+      const records = readHomeCareReport(range, cell, date1904)
+      if (records !== null) {
+        recognizedHomeCare = true
+        for (const record of records) homeCareRecords.push(record)
+      }
+      continue
+    }
 
     let header
     for (let start = range.s.r; start <= range.e.r && !header; start += 60) {
@@ -63,6 +74,11 @@ async function loadImport(file, source) {
     const candidate = { ...header, records }
     if (!best || Number(records.length > 0) > Number(best.records.length > 0) ||
         (Boolean(records.length) === Boolean(best.records.length) && header.score > best.score)) best = candidate
+  }
+  if (source === 'homeCareReport') {
+    if (!recognizedHomeCare) throw new Error('Cabeçalho de domiciliados e acamados não encontrado.')
+    if (!homeCareRecords.length) throw new Error('Nenhum cidadão identificado no relatório de domiciliados e acamados.')
+    return { id: crypto.randomUUID(), source, name: file.name, records: homeCareRecords, hasHomeCare: true, hasPregnancy: false }
   }
   if (!best) throw new Error('Não encontrei colunas de nome, CPF ou CNS no arquivo.')
   const { mapping, records } = best
@@ -167,7 +183,9 @@ export default function RiskTool() {
         try {
           imported.push(await loadImport(file, source))
         } catch (err) {
-          const reason = err.message === 'Não encontrei colunas de nome, CPF ou CNS no arquivo.'
+          const reason = source === 'homeCareReport' && /^(Cabeçalho de domiciliados|Nenhum cidadão identificado)/.test(err.message)
+            ? err.message
+            : err.message === 'Não encontrei colunas de nome, CPF ou CNS no arquivo.'
             ? err.message
             : 'Confira o formato e se o arquivo está protegido.'
           failures.push(file.name + ' · ' + reason)
