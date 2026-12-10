@@ -5,14 +5,14 @@ export const sources = {
   diabetes: 'Pessoa com diabetes',
   hypertension: 'Pessoa com hipertensão',
   seniors: 'Pessoa idosa',
-  women: 'Mulher · Prevenção do câncer',
+  women: 'Mulher 25 a 64 anos',
   homeCareReport: 'Lista de domiciliados e acamados',
 }
 
 export const metrics = {
   gdi: 'Cadastrados', seniors: 'Idosos', children: 'Crianças',
   pregnancy: 'Gestantes / puérperas', hypertension: 'HAS',
-  diabetes: 'Diabéticos', women: 'Mulheres no relatório de prevenção',
+  diabetes: 'Diabéticos', women: 'Mulher 25 a 64 anos',
   homeCare: 'Domiciliados / acamados',
 }
 
