@@ -1,16 +1,18 @@
+export const seniorLabel = 'Idoso ≥ 60 anos'
+
 export const sources = {
   gdi: 'GDI · Cadastro de usuários',
   children: 'Desenvolvimento infantil',
   pregnancy: 'Gestante e puérpera',
   diabetes: 'Pessoa com diabetes',
   hypertension: 'Pessoa com hipertensão',
-  seniors: 'Pessoa idosa',
+  seniors: seniorLabel,
   women: 'Mulher 25 a 64 anos',
   homeCareReport: 'Lista de domiciliados e acamados',
 }
 
 export const metrics = {
-  gdi: 'Cadastrados', seniors: 'Idosos', children: 'Crianças',
+  gdi: 'Cadastrados', seniors: seniorLabel, children: 'Crianças',
   pregnancy: 'Gestantes / puérperas', hypertension: 'HAS',
   diabetes: 'Diabéticos', women: 'Mulher 25 a 64 anos',
   homeCare: 'Domiciliados / acamados',

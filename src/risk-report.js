@@ -1,7 +1,7 @@
-import { metrics } from './risk-data'
+import { metrics, seniorLabel } from './risk-data'
 
 const groupMetrics = ['seniors', 'children', 'pregnancy', 'hypertension', 'diabetes', 'women']
-const shortLabels = { seniors: 'Idosos', children: 'Crianças', pregnancy: 'Gestantes / puérperas', hypertension: 'HAS', diabetes: 'Diabéticos', women: 'Mulheres' }
+const shortLabels = { seniors: seniorLabel, children: 'Crianças', pregnancy: 'Gestantes / puérperas', hypertension: 'HAS', diabetes: 'Diabéticos', women: 'Mulheres' }
 
 function combinations(keys) {
   return keys.reduce((sets, key) => [...sets, ...sets.map(set => [...set, key])], [[]])

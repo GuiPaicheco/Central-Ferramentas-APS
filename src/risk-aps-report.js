@@ -1,3 +1,5 @@
+import { seniorLabel } from './risk-data'
+
 const collator = new Intl.Collator('pt-BR', { numeric: true, sensitivity: 'base' })
 
 function completedMonths(birth, today) {
@@ -88,8 +90,9 @@ export const apsTables = [
       when(g, g.has[2], 'hypertension', 'diabetes')],
   },
   {
-    name: 'Idosos',
-    headers: ['Total não são idosos', 'Total somente idosos', 'Total idoso + HAS', 'Total idoso + DM', 'Total idoso + DM + HAS'],
+    name: seniorLabel,
+    headers: [`Total sem ${seniorLabel}`, `Total somente ${seniorLabel}`, `Total ${seniorLabel} + HAS`,
+      `Total ${seniorLabel} + DM`, `Total ${seniorLabel} + DM + HAS`],
     values: g => [when(g, g.idosos[0], 'seniors'), when(g, g.idosos[1], 'seniors'),
       when(g, g.idosos[2], 'seniors', 'hypertension'), when(g, g.idosos[3], 'seniors', 'diabetes'),
       when(g, g.idosos[4], 'seniors', 'hypertension', 'diabetes')],
