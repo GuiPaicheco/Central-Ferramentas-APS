@@ -131,6 +131,8 @@ export default function RiskTool() {
   const [importProgress, setImportProgress] = useState(null)
   const [failedImports, setFailedImports] = useState([])
   const [settingsOpen, setSettingsOpen] = useState(false)
+  const [reportType, setReportType] = useState('individual')
+  const isAps = reportType === 'aps'
   const [exportMode, setExportMode] = useState('patients')
   const [includeChart, setIncludeChart] = useState(false)
   const [summaryOrder, setSummaryOrder] = useState(defaultSummaryColumns)
@@ -154,7 +156,7 @@ export default function RiskTool() {
   }), [files, rows])
   const selected = columnOrder.filter(key => available.includes(key))
   const visible = selected.length ? selected : available
-  const isSummary = exportMode.startsWith('summary')
+  const isSummary = !isAps && exportMode.startsWith('summary')
   const summaryOptions = defaultSummaryColumns.filter(key => key !== 'team' || exportMode === 'summary-team')
   const summarySelection = summaryOrder.filter(key => summaryOptions.includes(key))
   const summaryVisible = summarySelection.length ? summarySelection : summaryOptions
@@ -164,8 +166,8 @@ export default function RiskTool() {
   const acceptsLocation = useMemo(() => territoryFilter(units, teams), [units, teams])
   const conditionOptions = available.filter(key => key !== 'gdi' && Object.hasOwn(metrics, key))
   const activeConditions = conditions.filter(key => conditionOptions.includes(key))
-  const filtered = useMemo(() => filterPatients(rows, { units, teams, conditions, available }),
-    [rows, units, teams, conditions, available])
+  const filtered = useMemo(() => filterPatients(isAps ? rows.filter(row => !row.postpartum) : rows, { units, teams, conditions, available }),
+    [rows, units, teams, conditions, available, isAps])
   const sorted = useMemo(() => [...filtered].sort((a, b) => {
     const left = sortKey === 'birth' ? a.birth : display(a, sortKey)
     const right = sortKey === 'birth' ? b.birth : display(b, sortKey)
@@ -287,7 +289,7 @@ export default function RiskTool() {
         }
       }
       await exportWorkbook({
-        rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, acceptsLocation, chart,
+        rows: sorted, files, visible, summaryVisible, scope, mode: exportMode, reportType, acceptsLocation, chart,
         date: dateTime.format(date), day: localDate(date),
       })
       setExported(dateTime.format(date))
@@ -454,13 +456,17 @@ export default function RiskTool() {
             </dl>
             {territory}
             <div className="risk-fields risk-export-fields">
+              <label>Tipo de planilha<select value={reportType} onChange={event => { setReportType(event.target.value); setPage(0) }}>
+                <option value="individual">Planilha Individual</option>
+                <option value="aps">Consolidação APS</option>
+              </select></label>
               <label>Organização das abas<select value={exportMode} onChange={event => setExportMode(event.target.value)}>
-                {exportModes.map(([value, label]) => <option key={value} value={value}>{label}</option>)}
+                {exportModes.map(([value, label]) => <option key={value} value={value}>{isAps && value === 'patients' ? 'Geral e indicadores por equipe' : label}</option>)}
               </select></label>
               <label className="risk-export-checkbox"><input type="checkbox" checked={includeChart}
                 onChange={event => setIncludeChart(event.target.checked)} /> Incluir gráfico como aba</label>
             </div>
-            {isSummary ? <div className="risk-column-settings">
+            {isAps ? <p className="risk-muted">A aba Geral inclui todas as colunas. As abas de indicadores usam os usuários cadastrados no GDI. Puérperas ficam fora da Consolidação APS.</p> : isSummary ? <div className="risk-column-settings">
               <p className="risk-muted">Escolha as colunas do consolidado e use as setas para ajustar a ordem.</p>
               <button type="button" className="risk-button" onClick={() => setSummaryOrder(defaultSummaryColumns)}>
                 <RotateCcw size={15} /> Restaurar colunas do consolidado

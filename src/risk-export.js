@@ -1,3 +1,4 @@
+import { apsTables, groupApsRows } from './risk-aps-report'
 import { columns, display } from './risk-data'
 import { groupReportRows, summaryColumnLabels } from './risk-report'
 
@@ -75,26 +76,40 @@ function addChart(workbook, chart) {
   widths.forEach((value, index) => { sheet.getColumn(index + 1).width = value })
 }
 
-export async function exportWorkbook({ rows, files, visible, summaryVisible, scope, mode, acceptsLocation, chart, date, day }) {
+export async function exportWorkbook({ rows, files, visible, summaryVisible, scope, mode, reportType, acceptsLocation, chart, date, day }) {
   const { default: ExcelJS } = await import('exceljs')
   const workbook = new ExcelJS.Workbook()
-  const grouped = mode !== 'patients'
+  const isAps = reportType === 'aps'
+  if (isAps && !files.some(file => file.source === 'gdi')) throw new Error('Importe o Cadastro de Usuários do GDI para gerar a Consolidação APS.')
+  const grouped = mode.startsWith('split') || (!isAps && mode !== 'patients')
   const groups = grouped ? groupReportRows(rows, files, mode, acceptsLocation) : []
   if (grouped && !groups.length) throw new Error('Não há registros no recorte escolhido.')
   const headings = (title, location) => [title, 'UBS: ' + location.unit, 'Equipe: ' + location.team, 'Exportação: ' + date]
-  const patients = (name, records, location) => writeSheet(workbook, name, {
-    heading: headings('Perfil de risco por UBS', location), headers: visible.map(key => columns[key]),
-    records, values: record => visible.map(key => display(record, key)),
-    highlight: (record, index) => record[visible[index]] === true,
+  const patients = (name, records, location, keys = visible) => writeSheet(workbook, name, {
+    heading: headings(isAps ? 'Consolidação APS' : 'Perfil de risco por UBS', location),
+    headers: keys.map(key => isAps && key === 'pregnancy' ? 'Gestantes' : columns[key]),
+    records, values: record => keys.map(key => isAps && key === 'pregnancy' ? (record.activePregnancy ? 'Sim' : '') : display(record, key)),
+    highlight: (record, index) => (isAps && keys[index] === 'pregnancy' ? record.activePregnancy : record[keys[index]]) === true,
   })
-  if (mode === 'patients') patients('Usuários', rows, scope)
-  else if (mode.startsWith('split')) {
+  if (isAps) {
+    patients('Geral', rows, scope, Object.keys(columns))
+    const aggregates = groupApsRows(rows, files, mode, acceptsLocation, day)
+    for (const { name, headers, values } of apsTables) {
+      writeSheet(workbook, name, {
+        heading: [...headings(name, scope), 'Base: usuários cadastrados no GDI, sem puérperas. Ausência de marcador indica ausência no relatório importado. Faixas exigem dados válidos. Células vazias indicam fonte ausente ou classificação indisponível.'],
+        headers: ['UBS', 'Equipe', 'Total Usuários Cadastrados', ...headers],
+        records: aggregates,
+        values: group => [group.unit, group.team, group.total, ...values(group)],
+      })
+    }
+  } else if (mode === 'patients') patients('Usuários', rows, scope)
+  if (mode.startsWith('split')) {
     for (const group of groups) {
       const unit = group.unit || 'Sem UBS informada'
       const team = group.team || (mode.endsWith('team') ? 'Sem equipe informada' : 'Todas as equipes')
-      patients(mode.endsWith('team') ? team : unit, group.rows, { unit, team })
+      patients(mode.endsWith('team') ? team : unit, group.rows, { unit, team }, isAps ? Object.keys(columns) : visible)
     }
-  } else {
+  } else if (!isAps && mode !== 'patients') {
     const name = mode.endsWith('team') ? 'Consolidado por equipe' : 'Consolidado por UBS'
     writeSheet(workbook, name, {
       heading: [...headings(name, scope), 'Indicadores simples contam linhas de origem. Combinações contam pessoas vinculadas com todos os indicadores na mesma UBS ou equipe. Células vazias indicam fonte não importada.'],
@@ -111,7 +126,7 @@ export async function exportWorkbook({ rows, files, visible, summaryVisible, sco
   const url = URL.createObjectURL(new Blob([buffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }))
   const link = document.createElement('a')
   link.href = url
-  link.download = 'Perfil_de_risco_APS_' + day + '.xlsx'
+  link.download = (isAps ? 'Consolidacao_APS_' : 'Perfil_de_risco_APS_') + day + '.xlsx'
   document.body.append(link)
   link.click()
   link.remove()

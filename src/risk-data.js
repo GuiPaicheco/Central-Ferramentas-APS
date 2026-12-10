@@ -25,6 +25,7 @@ const aliases = {
   name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo', 'nome da pessoa', 'cidadao', 'usuario', 'beneficiario', 'nome beneficiario', 'nome da cidada', 'nome da usuaria', 'nome da mulher', 'nome completo da paciente', 'nome da beneficiaria', 'nome da pessoa atendida', 'nome da paciente atendida', 'nome civil', 'nome completo da cidada', 'cidada', 'usuaria', 'beneficiaria'],
   cpf: ['cpf', 'entf cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf', 'cpf e cns', 'cns e cpf', 'cpf cns do cidadao', 'cpf cartao sus', 'documento cpf cns'],
   cns: ['cns', 'cns paciente', 'cns do paciente', 'cartao sus', 'cartao nacional de saude', 'numero cns', 'nu cns', 'nr cns', 'cartao do sus', 'no cartao sus', 'numero do cartao nacional de saude', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf', 'cpf e cns', 'cns e cpf', 'cpf cns do cidadao', 'cpf cartao sus', 'documento cpf cns'],
+  sex: ['sexo', 'sexo biologico', 'sexo do cidadao', 'sexo do usuario', 'ds sexo', 'no sexo'],
   birth: ['nascimento', 'data nascimento', 'data de nascimento', 'dt nascimento', 'dt nasc', 'data nasc', 'data de nasc', 'nasc', 'nascimento paciente'],
   unit: ['ubs', 'unidade', 'unidade de saude', 'estabelecimento', 'estabelecimento de saude', 'nome estabelecimento', 'nome da unidade', 'nome do estabelecimento', 'unidade de atendimento', 'unidade de referencia', 'unidade basica de saude', 'unidade vinculada', 'nome cnes'],
   cnes: ['cnes', 'codigo cnes', 'numero cnes', 'cod cnes', 'cnes da unidade', 'cnes unidade', 'cnes do estabelecimento'],
@@ -35,9 +36,9 @@ const aliases = {
   domiciled: ['domiciliado', 'domiciliada', 'paciente domiciliado', 'esta domiciliado', 'condicao domiciliado'],
   bedridden: ['acamado', 'acamada', 'paciente acamado', 'esta acamado', 'condicao acamado'],
   pregnant: ['gestante', 'gestacao', 'esta gestante', 'gravida'],
-  postpartum: ['e puerpera', 'puerpera', 'esta puerpera'],
+  postpartum: ['e puerpera', 'puerpera', 'esta puerpera', 'puerperio', 'em puerperio', 'esta em puerperio'],
   pregnancyStart: ['dum', 'data da ultima menstruacao'],
-  gestationalAge: ['idade gestacional', 'idade gestacional semanas e dias'],
+  gestationalAge: ['idade gestacional', 'idade gestacional semanas e dias', 'semanas de gestacao', 'idade gestacional em semanas', 'ig semanas'],
   pregnancyOutcome: ['data de desfecho', 'data do desfecho', 'desfecho gestacional'],
 }
 
@@ -167,11 +168,17 @@ function birthDate(value, date1904) {
 
 const yes = value => ['1', 'sim', 's', 'true', 'verdadeiro', 'x'].includes(normalize(value))
 
+function gestationalWeeks(value) {
+  const raw = clean(value)
+  const match = raw.match(/^(\d{1,2})(?:[.,]\d+|\s*(?:s(?:em(?:ana)?s?)?\.?)(?:\s*(?:e\s*)?\d{1,2}\s*(?:d(?:ias?)?)?\.?)?|\s*\+\s*\d{1,2})?$/i)
+  return match ? Number(match[1]) : null
+}
+
 function activePregnancy(get, date1904) {
   if (yes(get('postpartum')) || birthDate(get('pregnancyOutcome'), date1904)) return false
   const status = normalize(get('pregnant'))
   if (status) return yes(status)
-  return Boolean(birthDate(get('pregnancyStart'), date1904) || /^\d{1,2}\s*(s|semana|semanas)\b/.test(normalize(get('gestationalAge'))))
+  return Boolean(birthDate(get('pregnancyStart'), date1904) || gestationalWeeks(get('gestationalAge')) !== null)
 }
 
 function teamNumber(value) {
@@ -224,10 +231,14 @@ export function collectRecords(start, end, cell, mapping, date1904, source) {
     if (!cpf && !cns && /^(total( geral)?|subtotal|fim do relatorio)$/.test(normalize(name))) continue
     const area = clean(get('area'))
     const microarea = clean(get('microarea'))
+    const sex = normalize(get('sex'))
     records.push({
+      sex: ['f', 'feminino', 'feminina', 'mulher'].includes(sex) ? 'F' : ['m', 'masculino', 'homem'].includes(sex) ? 'M' : '',
       name, cpf, cns, source, birth: birthDate(get('birth'), date1904),
       unit: canonicalUnit(get('unit'), get('cnes')),
       team: cleanTeam(get('team')) || (source === 'gdi' ? area : ''), area, microarea,
+      postpartum: source === 'pregnancy' && yes(get('postpartum')),
+      gestationalWeeks: source === 'pregnancy' ? gestationalWeeks(get('gestationalAge')) : null,
       activePregnancy: source === 'pregnancy' && activePregnancy(get, date1904),
       homeCare: ['homeCare', 'domiciled', 'bedridden'].some(key => yes(get(key))),
     })
@@ -317,6 +328,8 @@ export function consolidate(files, today) {
       const ordered = [...entries].sort((a, b) => Number(b.source === 'gdi') - Number(a.source === 'gdi'))
       const pick = key => ordered.find(record => record[key])?.[key] ?? ''
       const row = Object.fromEntries(['name', 'cpf', 'cns', 'birth', 'area', 'microarea'].map(key => [key, pick(key)]))
+      row.sex = pick('sex') || (entries.some(record => record.source === 'women') ? 'F' : '')
+      row.postpartum = entries.some(record => record.postpartum)
       const sourceLocations = recordLocations(ordered, namedTeams, unitsByTeamNumber)
       const locations = [...new Map(sourceLocations.filter(({ unit, team }) => unit || team)
         .map(location => [JSON.stringify(location), location])).values()]
@@ -327,7 +340,7 @@ export function consolidate(files, today) {
         const units = unique(candidates.map(location => location.unit))
         const teams = unique(candidates.map(location => location.team))
         return {
-          source: record.source, activePregnancy: record.activePregnancy,
+          source: record.source, activePregnancy: record.activePregnancy, gestationalWeeks: record.gestationalWeeks,
           unit: unit || (units.length === 1 ? units[0] : ''),
           team: team || (teams.length === 1 ? teams[0] : ''),
         }
