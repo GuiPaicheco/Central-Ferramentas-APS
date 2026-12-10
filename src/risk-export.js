@@ -87,7 +87,7 @@ export async function exportWorkbook({ rows, files, visible, summaryVisible, sco
     records, values: record => visible.map(key => display(record, key)),
     highlight: (record, index) => record[visible[index]] === true,
   })
-  if (mode === 'patients') patients('Pacientes', rows, scope)
+  if (mode === 'patients') patients('Usuários', rows, scope)
   else if (mode.startsWith('split')) {
     for (const group of groups) {
       const unit = group.unit || 'Sem UBS informada'
