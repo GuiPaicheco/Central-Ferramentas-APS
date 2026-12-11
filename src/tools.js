@@ -5,7 +5,7 @@ export const EXTERNAL_SYSTEM = 'Sistemas Externos'
 // External tools use the full URL of the site that hosts them.
 const categories = ['Extensão do Chrome', 'Aplicativo', INTERNAL_SYSTEM, 'Extensão do Chrome', 'Aplicativo', EXTERNAL_SYSTEM]
 
-export const tools = Array.from({ length: 15 }, (_, index) => index === 5 ? {
+export const tools = Array.from({ length: 15 }, (_, index) => index === 1 ? {
   id: index + 1,
   name: 'Sistema de Gestão de Funcionários da Saúde',
   description: 'Centraliza o controle de férias e folgas dos profissionais da rede municipal de saúde de Betim e facilita o acompanhamento dos períodos programados.',
