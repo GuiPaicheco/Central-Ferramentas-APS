@@ -17,7 +17,7 @@ export function readCookie(request, name) {
 
 function signature(payload) {
   const secret = process.env.CENTRAL_SESSION_SECRET
-  if (!secret || secret.length < 32) throw new Error('CENTRAL_SESSION_SECRET ausente ou inv�lido')
+  if (!secret || secret.length < 32) throw new Error('CENTRAL_SESSION_SECRET ausente ou inválido')
   return createHmac('sha256', secret).update(payload).digest('base64url')
 }
 
@@ -48,7 +48,7 @@ function readIdentity(request) {
 
 export async function accessStore({ method = 'GET', email, entry } = {}) {
   const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase n�o configurado')
+  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase não configurado')
   const endpoint = new URL('/rest/v1/central_access', SUPABASE_URL)
   endpoint.searchParams.set('select', 'email,role,active')
   if (email) endpoint.searchParams.set('email', 'eq.' + email)

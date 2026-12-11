@@ -20,7 +20,7 @@
 </head>
 <body>
   <main>
-    <p>Prefeitura de Betim � Secretaria Municipal de Sa�de</p>
+    <p>Prefeitura de Betim · Secretaria Municipal de Saúde</p>
     <h1>Central de Ferramentas da APS</h1>
     <p>Entre com sua conta Google institucional <strong>@betim.mg.gov.br</strong>.</p>
     <div id="google-button"></div>
@@ -31,9 +31,9 @@
       const status = document.querySelector('#status')
       const button = document.querySelector('#google-button')
       const messages = new Map([
-        ['login', 'N�o foi poss�vel entrar. Tente novamente.'],
+        ['login', 'Não foi possível entrar. Tente novamente.'],
         ['dominio', 'Escolha uma conta institucional @betim.mg.gov.br.'],
-        ['acesso', 'Esta conta ainda n�o tem acesso ativo. Procure o Suporte T�cnico.'],
+        ['acesso', 'Esta conta ainda não tem acesso ativo. Procure o Suporte Técnico.'],
       ])
       status.textContent = messages.get(new URLSearchParams(location.search).get('erro')) || ''
       try {
@@ -52,7 +52,7 @@
           width: Math.min(320, Math.floor(button.clientWidth)), locale: 'pt-BR',
         })
       } catch {
-        status.textContent = 'Login temporariamente indispon�vel. Tente novamente mais tarde.'
+        status.textContent = 'Login temporariamente indisponível. Tente novamente mais tarde.'
       }
     })
   </script>

@@ -48,7 +48,7 @@ export default function AccessManagement() {
     const active = existing ? fields.get('active') === 'true' : true
     const email = existing?.email ?? fields.get('email')
     if (!existing && entries.some((entry) => entry.email === email.trim().toLowerCase())) {
-      setMessage('Esta conta j� est� na lista. Atualize o cadastro na linha correspondente.')
+      setMessage('Esta conta já está na lista. Atualize o cadastro na linha correspondente.')
       return
     }
 
@@ -71,7 +71,7 @@ export default function AccessManagement() {
     <section id="acessos" className="shell py-9" aria-labelledby="acessos-titulo">
       <h2 id="acessos-titulo" className="text-2xl font-bold text-blue-950">Gerenciar acessos</h2>
       <p className="mt-2 text-sm text-slate-600">Cadastre contas institucionais e defina quem pode usar as ferramentas da DAPS.</p>
-      <p role="status" className="my-3 text-sm text-blue-950">{message || (entries === null ? 'Carregando acessos.' : '')}</p>
+      <p role="status" className="my-3 text-sm text-blue-950">{message || (entries === null ? 'Carregando acessos…' : '')}</p>
       {entries !== null && (
         <>
           <form className="flex flex-wrap items-end gap-3" onSubmit={(event) => save(event)}>
@@ -92,7 +92,7 @@ export default function AccessManagement() {
                 <form key={entry.role + String(entry.active)} className="flex flex-wrap items-center gap-3" onSubmit={(event) => save(event, entry)}>
                   <span className="min-w-0 flex-1 break-all text-sm font-semibold">{entry.email}</span>
                   <RoleSelect label={'Perfil de ' + entry.email} defaultValue={entry.role} disabled={busy} />
-                  <select aria-label={'Situa��o de ' + entry.email} className={controlClass} name="active"
+                  <select aria-label={'Situação de ' + entry.email} className={controlClass} name="active"
                     defaultValue={String(entry.active)} disabled={busy}>
                     <option value="true">Ativo</option>
                     <option value="false">Revogado</option>

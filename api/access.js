@@ -46,7 +46,7 @@ async function handle(request) {
   if (request.method === 'POST' && action === 'login') return signIn(request)
 
   if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) {
-    return json({ error: 'Origem inv�lida.' }, 403)
+    return json({ error: 'Origem inválida.' }, 403)
   }
   if (request.method === 'POST' && action === 'logout') return redirect('/login.html', sessionHeader())
 
@@ -55,22 +55,22 @@ async function handle(request) {
   if (request.method === 'GET' && action === 'session') {
     return json({ user, tools: tools.filter((tool) => canOpen(user, tool)) })
   }
-  if (action !== 'users') return json({ error: 'Opera��o inv�lida.' }, 404)
-  if (!user.admin) return json({ error: 'Acesso restrito � administra��o.' }, 403)
+  if (action !== 'users') return json({ error: 'Operação inválida.' }, 404)
+  if (!user.admin) return json({ error: 'Acesso restrito à administração.' }, 403)
 
   if (request.method === 'GET') return json(await accessStore())
-  if (request.method !== 'POST') return json({ error: 'M�todo inv�lido.' }, 405)
+  if (request.method !== 'POST') return json({ error: 'Método inválido.' }, 405)
   let input
   try {
     input = await request.json()
   } catch {
-    return json({ error: 'Dados inv�lidos.' }, 400)
+    return json({ error: 'Dados inválidos.' }, 400)
   }
   const email = normalizeEmail(input?.email)
   const { role, active } = input ?? {}
   if (!isInstitutional(email) || email.length > 254 || email === administrator ||
       !['APS', 'DAPS'].includes(role) || typeof active !== 'boolean') {
-    return json({ error: 'Informe um e-mail institucional e um perfil v�lido. A conta administradora inicial � protegida.' }, 400)
+    return json({ error: 'Informe um e-mail institucional e um perfil válido. A conta administradora inicial é protegida.' }, 400)
   }
   await accessStore({ method: 'POST', entry: { email, role, active } })
   return json({ email, role, active })
@@ -82,7 +82,7 @@ export default {
       return await handle(request)
     } catch (error) {
       console.error('Central access:', error.message)
-      return json({ error: 'Servi�o de acesso temporariamente indispon�vel.' }, 503)
+      return json({ error: 'Serviço de acesso temporariamente indisponível.' }, 503)
     }
   },
 }

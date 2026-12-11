@@ -16,7 +16,7 @@ async function start() {
     root.render(<Dashboard {...data} />)
   } catch {
     root.render(<main className="shell py-10" role="alert">
-      Servi�o de acesso temporariamente indispon�vel. <a href="/" className="underline">Tentar novamente</a>
+      Serviço de acesso temporariamente indisponível. <a href="/" className="underline">Tentar novamente</a>
     </main>)
   }
 }
