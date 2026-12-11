@@ -5,7 +5,16 @@ export const EXTERNAL_SYSTEM = 'Sistemas Externos'
 // External tools use the full URL of the site that hosts them.
 const categories = ['Extensão do Chrome', 'Aplicativo', INTERNAL_SYSTEM, 'Extensão do Chrome', 'Aplicativo', EXTERNAL_SYSTEM]
 
-export const tools = Array.from({ length: 15 }, (_, index) => ({
+export const tools = Array.from({ length: 15 }, (_, index) => index === 5 ? {
+  id: index + 1,
+  name: 'Sistema de Gestão de Funcionários da Saúde',
+  description: 'Centraliza o controle de férias e folgas dos profissionais da rede municipal de saúde de Betim e facilita o acompanhamento dos períodos programados.',
+  category: EXTERNAL_SYSTEM,
+  links: [
+    { label: 'Produção', url: 'http://tecnologia/sgf' },
+    { label: 'Homologação', url: 'https://sgfsbetim.vercel.app/' },
+  ],
+} : ({
   id: index + 1,
   name: index === 0 ? 'Planilha - Painel' : `Ferramenta ${String(index + 1).padStart(2, '0')}`,
   description: index === 0 ? 'Importe planilhas do GDI e do Painel de Monitoramento, reúna os dados de cada usuário em uma única linha, acompanhe os indicadores por UBS e equipe e exporte o recorte em Excel.' : 'Vou colocar uma ferramenta aqui',
