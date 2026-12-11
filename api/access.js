@@ -1,8 +1,8 @@
 import { OAuth2Client } from 'google-auth-library'
 import { tools } from '../src/tools.js'
 import {
-  accessStore, administrator, authorize, canOpen, currentUser, domain,
-  isInstitutional, normalizeEmail, readCookie, sessionHeader,
+  administrator, authorize, canOpen, currentUser, domain,
+  isInstitutional, listAccessAccounts, normalizeEmail, readCookie, saveAccessAccount, sessionHeader,
 } from '../server/access.js'
 
 const google = new OAuth2Client()
@@ -58,7 +58,7 @@ async function handle(request) {
   if (action !== 'users') return json({ error: 'Operação inválida.' }, 404)
   if (!user.admin) return json({ error: 'Acesso restrito à administração.' }, 403)
 
-  if (request.method === 'GET') return json(await accessStore())
+  if (request.method === 'GET') return json(await listAccessAccounts())
   if (request.method !== 'POST') return json({ error: 'Método inválido.' }, 405)
   let input
   try {
@@ -72,7 +72,7 @@ async function handle(request) {
       !['APS', 'DAPS'].includes(role) || typeof active !== 'boolean') {
     return json({ error: 'Informe um e-mail institucional e um perfil válido. A conta administradora inicial é protegida.' }, 400)
   }
-  await accessStore({ method: 'POST', entry: { email, role, active } })
+  await saveAccessAccount({ email, role, active })
   return json({ email, role, active })
 }
 

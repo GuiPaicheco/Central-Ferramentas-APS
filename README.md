@@ -42,15 +42,19 @@ caminho ou vincule seus arquivos de build ao mesmo perfil no middleware.
 
 ### Configuração
 
-1. Execute `supabase/central-access.sql` no projeto Supabase destinado à Central.
+1. Execute `supabase/central-access.sql` no banco destinado à Central. A migração
+   cria o esquema privado `central_aps` e o usuário dedicado `central_aps_app`.
+   Configure uma senha para esse usuário e use o host do Transaction pooler
+   mostrado em **Connect**. No pooler, o usuário é `central_aps_app.<project-ref>`.
+   Use essa conexão na Vercel com TLS e sem instruções preparadas.
 2. No Google Cloud, configure um cliente OAuth do tipo **Aplicativo da Web**.
    Adicione a origem do site e a URI exata de redirecionamento, por exemplo
    `https://dapsbetim.vercel.app/api/access?action=login`. Configure também a
    origem e a URI de homologação caso vá testar nesse ambiente.
-3. Nas variáveis da Vercel, configure `GOOGLE_CLIENT_ID`, `SUPABASE_URL`,
-   `SUPABASE_SERVICE_ROLE_KEY` (a chave JWT legada do papel `service_role`) e
+3. Nas variáveis da Vercel, configure `GOOGLE_CLIENT_ID`,
+   `CENTRAL_DATABASE_URL` (conexão do usuário dedicado) e
    `CENTRAL_SESSION_SECRET` (valor aleatório com pelo menos 32 bytes).
-   Mantenha a chave do Supabase e o segredo de sessão somente no servidor.
+   Mantenha a conexão do banco e o segredo de sessão somente no servidor.
 4. Teste em uma URL de homologação previamente autorizada no Google Cloud.
    Entre como administradora inicial, cadastre uma conta APS e outra DAPS e
    verifique o catálogo, a rota direta da Planilha – Painel e a revogação.

@@ -1,3 +1,4 @@
+import postgres from 'postgres'
 import { createHmac, timingSafeEqual } from 'node:crypto'
 import { tools, INTERNAL_SYSTEM } from '../src/tools.js'
 
@@ -46,33 +47,42 @@ function readIdentity(request) {
   return { email: identity.email, sub: identity.sub }
 }
 
-export async function accessStore({ method = 'GET', email, entry } = {}) {
-  const { SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY } = process.env
-  if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) throw new Error('Supabase não configurado')
-  const endpoint = new URL('/rest/v1/central_access', SUPABASE_URL)
-  endpoint.searchParams.set('select', 'email,role,active')
-  if (email) endpoint.searchParams.set('email', 'eq.' + email)
-  if (method === 'GET') endpoint.searchParams.set('order', 'email')
-  if (method === 'POST') endpoint.searchParams.set('on_conflict', 'email')
-  const response = await fetch(endpoint, {
-    method,
-    headers: {
-      apikey: SUPABASE_SERVICE_ROLE_KEY,
-      Authorization: 'Bearer ' + SUPABASE_SERVICE_ROLE_KEY,
-      'Content-Type': 'application/json',
-      Prefer: method === 'POST' ? 'resolution=merge-duplicates,return=minimal' : 'return=minimal',
-    },
-    body: entry ? JSON.stringify(entry) : undefined,
-    cache: 'no-store',
+let database
+
+function connection() {
+  const url = process.env.CENTRAL_DATABASE_URL
+  if (!url) throw new Error('Banco da Central não configurado')
+  database ??= postgres(url, {
+    ssl: 'verify-full',
+    prepare: false,
+    max: 2,
+    idle_timeout: 20,
+    connect_timeout: 10,
   })
-  if (!response.ok) throw new Error('Falha no cadastro de acessos (' + response.status + ')')
-  return method === 'GET' ? response.json() : undefined
+  return database
+}
+
+export async function listAccessAccounts() {
+  const sql = connection()
+  return sql`select email, role, active from central_aps.access_accounts order by email`
+}
+
+export async function saveAccessAccount({ email, role, active }) {
+  const sql = connection()
+  await sql`
+    insert into central_aps.access_accounts (email, role, active)
+    values (${email}, ${role}, ${active})
+    on conflict (email) do update set role = excluded.role, active = excluded.active
+  `
 }
 
 export async function authorize(identity) {
   if (!identity) return null
   if (identity.email === administrator) return { email: identity.email, role: 'DAPS', admin: true }
-  const [entry] = await accessStore({ email: identity.email })
+  const sql = connection()
+  const [entry] = await sql`
+    select role, active from central_aps.access_accounts where email = ${identity.email}
+  `
   if (!entry?.active || !['APS', 'DAPS'].includes(entry.role)) return null
   return { email: identity.email, role: entry.role, admin: false }
 }
