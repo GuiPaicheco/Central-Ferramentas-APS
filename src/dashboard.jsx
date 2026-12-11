@@ -41,6 +41,7 @@ export function Brand({ inverse = false }) {
 function ToolCard({ tool }) {
   const { icon: Icon, color, action } = categories[tool.category]
   const external = tool.category === EXTERNAL_SYSTEM
+  const accessLinks = tool.links ?? (tool.url ? [{ label: action, url: tool.url }] : [])
   return (
     <Card className="flex flex-col rounded-xl transition hover:border-blue-300 hover:shadow-md">
       <CardHeader className="p-4 pb-2">
@@ -50,10 +51,14 @@ function ToolCard({ tool }) {
         <p className="mt-2 text-sm text-slate-600">{tool.description}</p>
       </CardHeader>
       <CardContent className="mt-auto px-4 pb-4 pt-2">
-        {tool.url ? (
-          <a className="inline-flex items-center gap-1 text-sm font-semibold text-blue-800" href={tool.url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
-            {action}<ArrowUpRight size={14} aria-hidden="true" />{external && <span className="sr-only"> (abre em nova aba)</span>}
-          </a>
+        {accessLinks.length ? (
+          <div className="flex flex-wrap gap-x-4 gap-y-2">
+            {accessLinks.map(({ label, url }) => (
+              <a key={url} className="inline-flex items-center gap-1 text-sm font-semibold text-blue-800" href={url} target={external ? "_blank" : undefined} rel={external ? "noopener noreferrer" : undefined}>
+                {label}<ArrowUpRight size={14} aria-hidden="true" />{external && <span className="sr-only"> (abre em nova aba)</span>}
+              </a>
+            ))}
+          </div>
         ) : <span className="text-sm text-slate-600">Link de acesso: <a className="font-semibold text-blue-800 underline" href="#">link</a></span>}
       </CardContent>
     </Card>
