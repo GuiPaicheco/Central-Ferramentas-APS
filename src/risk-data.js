@@ -1,5 +1,7 @@
+// Dados de risco para identificação de usuários em situação de vulnerabilidade
 export const seniorLabel = 'Idoso ≥ 60 anos'
 
+// Nomes curtos para exibição em tabelas e gráficos
 export const sources = {
   gdi: 'GDI · Cadastro de usuários',
   children: 'Crianças ≤ 2 anos',
@@ -11,6 +13,7 @@ export const sources = {
   homeCareReport: 'Lista de domiciliados e acamados',
 }
 
+// Metrcas para exibição em tabelas e gráficos
 export const metrics = {
   gdi: 'Cadastrados', seniors: seniorLabel, children: 'Crianças',
   pregnancy: 'Gestantes / puérperas', hypertension: 'HAS',
@@ -18,11 +21,13 @@ export const metrics = {
   homeCare: 'Domiciliados / acamados',
 }
 
+// Nomes das colunas do relatório
 export const columns = {
   name: 'Usuário', cpf: 'CPF', cns: 'CNS', birth: 'Nascimento', age: 'Idade',
   unit: 'UBS', team: 'Equipe', area: 'Área', microarea: 'Microárea', ...metrics, review: 'Vinculação',
 }
 
+// "Apelidos" para normalização de nomes de colunas e campos de dados
 const aliases = {
   name: ['nome', 'paciente', 'nome paciente', 'nome do paciente', 'nome cidadao', 'nome do cidadao', 'nome usuario', 'nome do usuario', 'nome completo', 'nome da pessoa', 'cidadao', 'usuario', 'beneficiario', 'nome beneficiario', 'nome da cidada', 'nome da usuaria', 'nome da mulher', 'nome completo da paciente', 'nome da beneficiaria', 'nome da pessoa atendida', 'nome da paciente atendida', 'nome civil', 'nome completo da cidada', 'cidada', 'usuaria', 'beneficiaria'],
   cpf: ['cpf', 'entf cpf', 'cpf paciente', 'cpf do paciente', 'cpf cidadao', 'numero cpf', 'nu cpf', 'nr cpf', 'cpf cns', 'cns cpf', 'cpf ou cns', 'cns ou cpf', 'cpf e cns', 'cns e cpf', 'cpf cns do cidadao', 'cpf cartao sus', 'documento cpf cns'],
@@ -44,10 +49,12 @@ const aliases = {
   pregnancyOutcome: ['data de desfecho', 'data do desfecho', 'desfecho gestacional'],
 }
 
+// Higienização de valores de campos de dados
 const clean = value => String(value ?? '').trim()
 export const normalize = value => clean(value).normalize('NFD').replace(/\p{Diacritic}/gu, '')
   .toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim()
 
+// Mapa de nomes de UBSs por CNES e por nome normalizado das 41 unidades
 const unitsByCnes = new Map([
   ['2126028', 'UBS ALCIDES BRAZ'],
   ['2126060', 'UBS ALTEROSAS'],
@@ -92,17 +99,21 @@ const unitsByCnes = new Map([
   ['9814809', 'UBS VILA RECREIO'],
 ])
 
+// Mapa de nomes de UBSs por nome normalizado das 41 unidades
 const unitNameKey = value => normalize(value).replace(/^(ubs|unidade basica de saude) /, '')
 const unitsByName = new Map([...unitsByCnes.values()].map(name => [unitNameKey(name), name]))
 
+// Lista de nomes de UBSs normalizados, ordenados por comprimento decrescente para correspondência de prefixos
 const unitNamesByLength = [...unitsByName.keys()].sort((a, b) => b.length - a.length)
 
+// Limpeza de valores de campos de dados que podem conter CNES ou nomes de UBSs
 function unitFromCnes(value) {
   const input = clean(value)
   const code = input.match(/^(?:CNES\s*[:\-]?\s*)?(\d{1,7})(?:[.,]0+)?$/i)?.[1]
   return code ? unitsByCnes.get(code.padStart(7, '0')) : undefined
 }
 
+// Determinação da UBS canônica a partir de CNES ou nome da unidade
 function canonicalUnit(unit, cnes) {
   const name = unitNameKey(unit)
   const longName = unitNamesByLength.find(key => name.startsWith(key + ' '))
@@ -110,19 +121,23 @@ function canonicalUnit(unit, cnes) {
     unitsByName.get(longName) ?? (clean(unit) || clean(cnes))
 }
 
+// Colunas que vão identificar o usuário
 const identityColumns = ['name', 'cpf', 'cns']
 const identityHeading = /nome|paciente|cidad[aã]|usu[aá]ri|benefici[aá]ri|mulher|cpf|cns|cart[aã]o/i
 
+// Normalização de nomes de colunas para identificação de usuários
 function normalizeHeader(value) {
   return normalize(value)
     .replace(/^(n|nr|nro|numero|num|no) (do |da )?(?=cpf\b|cns\b|cartao\b)/, '')
     .replace(/ (do |da |de )?(paciente|cidada[oa]|usuari[oa]|beneficiari[oa]|mulher)$/, '')
 }
 
+// Apelidos dos cabeçalhos
 const headerAliases = Object.fromEntries(Object.entries(aliases).map(([key, names]) => [
   key, [...new Set(names.flatMap(name => [name, normalizeHeader(name)]))],
 ]))
 
+// Procura informações principais do cabeçalho
 export function findHeader(rows) {
   let best = null
   for (let index = 0; index < rows.length; index++) {
@@ -134,7 +149,7 @@ export function findHeader(rows) {
     const normalized = raw.map(normalizeHeader)
     const mapping = Object.fromEntries(Object.entries(headerAliases).map(([key, names]) => [
       key, names.map(name => raw.indexOf(name)).find(column => column >= 0) ??
-        names.map(name => normalized.indexOf(name)).find(column => column >= 0) ?? -1,
+      names.map(name => normalized.indexOf(name)).find(column => column >= 0) ?? -1,
     ]))
     if (identityColumns.every(key => mapping[key] < 0)) continue
     const identity = (mapping.name >= 0 ? 2 : 0) + (mapping.cpf >= 0 || mapping.cns >= 0 ? 3 : 0)
@@ -144,6 +159,7 @@ export function findHeader(rows) {
   return best
 }
 
+// Identifica CPF válido
 function identifier(value, length) {
   const raw = clean(value)
   if (!/^[\d\s.\-/]+$/.test(raw)) return ''
@@ -152,6 +168,7 @@ function identifier(value, length) {
   return digits.length === length && !/^(\d)\1+$/.test(digits) ? digits : ''
 }
 
+// Calcula a idade a partir da data de nascimento e da data atual
 function birthDate(value, date1904) {
   if (value instanceof Date && !Number.isNaN(value.valueOf())) return value.toISOString().slice(0, 10)
   if (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value < 100000) {
@@ -159,7 +176,7 @@ function birthDate(value, date1904) {
     return new Date((Math.floor(value) - offset) * 86400000).toISOString().slice(0, 10)
   }
   const raw = clean(value).replace(/[T ]\d{2}:\d{2}.*$/, '')
-  const brazilian = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/)
+  const brazilian = raw.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/) // Só brasileiro!!
   const iso = brazilian
     ? [brazilian[3], brazilian[2].padStart(2, '0'), brazilian[1].padStart(2, '0')].join('-')
     : raw
@@ -168,14 +185,17 @@ function birthDate(value, date1904) {
   return Number.isNaN(date.valueOf()) || date.toISOString().slice(0, 10) !== iso ? '' : iso
 }
 
+// Normaliza valores de campos booleanos (verdadeiros) pra essa bomba funcionar
 const yes = value => ['1', 'sim', 's', 'true', 'verdadeiro', 'x'].includes(normalize(value))
 
+// Calcula a idade gestacional a partir de semanas e dias
 function gestationalWeeks(value) {
   const raw = clean(value)
   const match = raw.match(/^(\d{1,2})(?:[.,]\d+|\s*(?:s(?:em(?:ana)?s?)?\.?)(?:\s*(?:e\s*)?\d{1,2}\s*(?:d(?:ias?)?)?\.?)?|\s*\+\s*\d{1,2})?$/i)
   return match ? Number(match[1]) : null
 }
 
+// Determina se ainda está gestante ou puérpera
 function activePregnancy(get, date1904) {
   if (yes(get('postpartum')) || birthDate(get('pregnancyOutcome'), date1904)) return false
   const status = normalize(get('pregnant'))
@@ -183,12 +203,14 @@ function activePregnancy(get, date1904) {
   return Boolean(birthDate(get('pregnancyStart'), date1904) || gestationalWeeks(get('gestationalAge')) !== null)
 }
 
+// Determina a ESF do paciente a partir do número da equipe e da unidade, se possível. Caso contrário, retorna a equipe informada
 function teamNumber(value) {
   const match = clean(value).match(/^(?:ESF\s*0*(\d{1,3})(?=\s|$)|0*(\d{1,3})$)/i)
   const number = Number(match?.[1] ?? match?.[2])
   return number > 0 ? String(number).padStart(3, '0') : ''
 }
 
+// Higieniza o nome da equipe, removendo o número da equipe do final do nome (quando houver)
 function cleanTeam(value) {
   const team = clean(value).replace(/\s+/g, ' ')
   const named = team.match(/^ESF\s*(\d+)\s+(.+)$/i)
@@ -197,8 +219,10 @@ function cleanTeam(value) {
   return `ESF ${teamNumber(team)} ${name.toLocaleUpperCase('pt-BR')}`
 }
 
+// Determina a chave de agrupamento de equipe a partir da unidade e do número da equipe
 const teamKey = (unit, number) => JSON.stringify([unit, number])
 
+// Determina as localizações dos registros com base nas equipes nomeadas e nas unidades associadas aos números das equipes
 function recordLocations(records, namedTeams, unitsByTeamNumber) {
   return records.map(record => {
     const number = teamNumber(record.team)
@@ -217,11 +241,13 @@ function recordLocations(records, namedTeams, unitsByTeamNumber) {
   })
 }
 
+// Faz a leitura dos registros de pacientes a partir das linhas da planilha, usando o cabeçalho e o mapeamento fornecidos até então
 export function readRecords(rows, config, source) {
   const { header, mapping, date1904 } = config
   return collectRecords(header + 1, rows.length, (row, column) => rows[row]?.[column], mapping, date1904, source)
 }
 
+// Faço a coleta dos registros de pacientes a partir das linhas da planilha, usando o cabeçalho e o mapeamento
 export function collectRecords(start, end, cell, mapping, date1904, source) {
   const records = []
   for (let row = start; row < end; row++) {
@@ -248,6 +274,7 @@ export function collectRecords(start, end, cell, mapping, date1904, source) {
   return records
 }
 
+// Leitura do relatório cabuloso de domiciliados e acamados
 export function readHomeCareReport(range, cell, date1904) {
   const records = []
   let columns
@@ -270,18 +297,20 @@ export function readHomeCareReport(range, cell, date1904) {
       if (heading) headings.set(heading, column)
     }
     if (!headings.has('usuario do servico') || !headings.has('cartao sus') ||
-        !headings.has('data nasc')) continue
+      !headings.has('data nasc')) continue
     columns = { name: headings.get('usuario do servico'), cns: headings.get('cartao sus'), birth: headings.get('data nasc') }
   }
   return columns ? records : null
 }
 
+// Retorna uma lista com elementos únicos
 const unique = items => [...new Set(items.filter(Boolean))]
 function ageAt(birth, today) {
   if (!birth || birth > today) return null
   return Number(today.slice(0, 4)) - Number(birth.slice(0, 4)) - Number(today.slice(5) < birth.slice(5))
 }
 
+// Consolida os registros de pacientes
 export function consolidate(files, today) {
   const records = files.flatMap(file => file.records)
   const namedTeams = new Map()
@@ -365,6 +394,7 @@ export function consolidate(files, today) {
   return result
 }
 
+// Faz a contagem das métricas de risco por linha de usuário, considerando as unidades e equipes selecionadas, e filtrando por localizações aceitas
 export function countMetrics(rows, files, { unit = '', team = '', acceptsLocation = territoryFilter(unit ? [unit] : [], team ? [team] : []) } = {}) {
   const available = new Set(files.map(file => file.source))
   const counts = Object.fromEntries(Object.keys(metrics).map(key => [
@@ -382,15 +412,19 @@ export function countMetrics(rows, files, { unit = '', team = '', acceptsLocatio
   return counts
 }
 
+// Formata datas para exibição no padrão sueco (YYYY-MM-DD) com fuso horário de São Paulo
 export const localDate = date => new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Sao_Paulo' }).format(date)
 export const dateLabel = date => date ? date.split('-').reverse().join('/') : ''
 export const display = (row, key) => typeof row[key] === 'boolean' ? (row[key] ? 'Sim' : '') :
   (key === 'birth' ? dateLabel(row[key]) : key === 'age' ? String(row.age ?? '') : row[key]) || ''
 
+// Filtro para pacientes sem UBS informada
 export const NO_UNIT_FILTER = '__sem_ubs_informada__'
 
+// Determina a chave de agrupamento de equipe a partir da unidade e do nome da equipe
 export const territoryTeamKey = ({ unit, team }) => JSON.stringify([unit || '', team])
 
+// Filtro territorial
 export function territoryFilter(units, teams) {
   const selectedUnits = new Set(units)
   const selectedTeams = new Set(teams)
@@ -399,6 +433,7 @@ export function territoryFilter(units, teams) {
     (!selectedTeams.size || selectedTeams.has(location.team) || selectedTeams.has(territoryTeamKey(location)))
 }
 
+// Filtrar pacientes
 export function filterPatients(rows, { unit, team, units = unit ? [unit] : [], teams = team ? [team] : [], conditions, available }) {
   const active = conditions.filter(key => available.includes(key))
   const acceptsLocation = territoryFilter(units, teams)
