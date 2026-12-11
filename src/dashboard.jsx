@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { ArrowUpRight, Blocks, Building2, Download, Globe, LayoutGrid, Monitor, Mail, Phone, Search, Settings, ShieldPlus } from 'lucide-react'
-import { INTERNAL_SYSTEM, EXTERNAL_SYSTEM, tools } from './tools'
+import { INTERNAL_SYSTEM, EXTERNAL_SYSTEM } from './tools'
+import AccessManagement from './access-management'
 import { Card, CardContent, CardHeader, CardTitle } from './ui/card'
 
 const categories = {
-  'Extensão do Chrome': { icon: Blocks, color: 'extension', label: 'Extensões do Chrome', action: 'Instalar extensão' },
+  'Extens�o do Chrome': { icon: Blocks, color: 'extension', label: 'Extens�es do Chrome', action: 'Instalar extens�o' },
   'Aplicativo': { icon: Download, color: 'application', label: 'Aplicativos', action: 'Baixar aplicativo' },
   [INTERNAL_SYSTEM]: { icon: Monitor, color: 'website', label: INTERNAL_SYSTEM, action: 'Abrir na Central' },
   [EXTERNAL_SYSTEM]: { icon: Globe, color: 'external-system', label: EXTERNAL_SYSTEM, action: 'Abrir site externo' },
@@ -18,8 +19,8 @@ const links = [
 ]
 
 const steps = [
-  [LayoutGrid, 'Escolha a ferramenta', 'Use a busca ou os filtros para encontrar a opção desejada.'],
-  [Download, 'Instale ou acesse', 'Siga as instruções da extensão, baixe o aplicativo ou abra o sistema web.'],
+  [LayoutGrid, 'Escolha a ferramenta', 'Use a busca ou os filtros para encontrar a op��o desejada.'],
+  [Download, 'Instale ou acesse', 'Siga as instru��es da extens�o, baixe o aplicativo ou abra o sistema web.'],
   [ShieldPlus, 'Entre no sistema', 'Quando solicitado, use suas credenciais institucionais.'],
 ]
 
@@ -65,7 +66,7 @@ function ToolCard({ tool }) {
   )
 }
 
-export default function Dashboard() {
+export default function Dashboard({ user, tools }) {
   const [query, setQuery] = useState('')
   const [category, setCategory] = useState('')
   const [expanded, setExpanded] = useState(false)
@@ -75,24 +76,29 @@ export default function Dashboard() {
     normalize(`${tool.name} ${tool.description} ${tool.category}`).includes(term)
   )
   const stats = [
-    [LayoutGrid, 'extension', 'Ferramentas no catálogo', tools.length],
+    [LayoutGrid, 'extension', 'Ferramentas no cat�logo', tools.length],
     ...Object.entries(categories).map(([key, { icon, color, label }]) => [icon, color, label, tools.filter((tool) => tool.category === key).length]),
   ]
 
   return (
     <>
-      <a href="#catalogo" className="sr-only focus:not-sr-only focus:block focus:p-3">Ir para o catálogo</a>
+      <a href="#catalogo" className="sr-only focus:not-sr-only focus:block focus:p-3">Ir para o cat�logo</a>
       <header id="inicio" className="border-b border-slate-200 bg-white">
         <div className="shell flex flex-wrap items-center justify-between gap-x-6 gap-y-2 py-3">
           <div className="flex items-center gap-3">
             <Brand />
             <div className="border-l border-slate-200 pl-3 text-xs">
-              <p className="font-bold text-blue-950">Diretoria IV de Atenção Primária à Saúde</p>
-              <p className="text-slate-600">Secretaria Municipal de Saúde</p>
+              <p className="font-bold text-blue-950">Diretoria IV de Aten��o Prim�ria � Sa�de</p>
+              <p className="text-slate-600">Secretaria Municipal de Sa�de</p>
             </div>
           </div>
-          <nav aria-label="Navegação principal" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-950">
-            <a href="#inicio">Início</a><a href="#catalogo">Ferramentas</a><a href="#guia">Guia de instalação</a><a href="#suporte">Suporte</a>
+          <nav aria-label="Navega��o principal" className="flex flex-wrap gap-x-5 gap-y-2 text-sm font-semibold text-blue-950">
+            <a href="#inicio">In�cio</a><a href="#catalogo">Ferramentas</a><a href="#guia">Guia de instala��o</a><a href="#suporte">Suporte</a>
+            {user.admin && <a href="#acessos">Gerenciar acessos</a>}
+            <span aria-label="Perfil de acesso">{user.role}</span>
+            <form method="post" action="/api/access?action=logout">
+              <button type="submit" className="underline">Sair</button>
+            </form>
           </nav>
         </div>
       </header>
@@ -101,8 +107,8 @@ export default function Dashboard() {
           <div className="shell grid items-center gap-8 py-12 md:grid-cols-[1.1fr_0.9fr] md:py-16">
             <div>
               <h1 id="titulo" className="max-w-lg text-4xl font-bold leading-tight tracking-tight md:text-5xl">Central de Ferramentas da APS</h1>
-              <p className="mt-4 max-w-md text-blue-100">Extensões do Chrome, aplicativos e sistemas internos e externos para as equipes da Atenção Primária à Saúde de Betim.</p>
-              <a href="#guia" className="mt-6 inline-flex rounded-lg bg-white px-4 py-3 text-sm font-bold text-blue-950 hover:bg-blue-50">Ver guia de instalação</a>
+              <p className="mt-4 max-w-md text-blue-100">Extens�es do Chrome, aplicativos e sistemas internos e externos para as equipes da Aten��o Prim�ria � Sa�de de Betim.</p>
+              <a href="#guia" className="mt-6 inline-flex rounded-lg bg-white px-4 py-3 text-sm font-bold text-blue-950 hover:bg-blue-50">Ver guia de instala��o</a>
             </div>
             <div className="hero-art hidden md:block" aria-hidden="true">
               <span className="art-shield"><ShieldPlus size={51} strokeWidth={1.4} /></span>
@@ -130,7 +136,7 @@ export default function Dashboard() {
           </div>
         </div>
         <section id="catalogo" aria-labelledby="catalogo-titulo" className="shell py-9 md:py-12">
-          <h2 id="catalogo-titulo" className="text-2xl font-bold tracking-tight text-blue-950">Catálogo de ferramentas</h2>
+          <h2 id="catalogo-titulo" className="text-2xl font-bold tracking-tight text-blue-950">Cat�logo de ferramentas</h2>
           <p role="status" className="mb-4 mt-1 text-sm text-slate-600">{results.length} {results.length === 1 ? 'ferramenta encontrada' : 'ferramentas encontradas'}</p>
           <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
             <div className="flex flex-wrap gap-2" role="group" aria-label="Tipo de ferramenta">
@@ -158,6 +164,7 @@ export default function Dashboard() {
             </div>
           )}
         </section>
+        {user.admin && <AccessManagement />}
         <section id="guia" className="border-t border-slate-200 bg-white">
           <div className="shell py-8 md:py-10">
             <h2 className="mb-4 text-2xl font-bold text-blue-950">Como usar e instalar</h2>
@@ -176,18 +183,18 @@ export default function Dashboard() {
         <div className="shell grid gap-7 py-9 sm:grid-cols-2 lg:grid-cols-[1.1fr_0.8fr_1.6fr]">
           <div>
             <Brand inverse />
-            <p className="mt-3 text-sm text-blue-100">Secretaria Municipal de Saúde<br />Diretoria IV de Atenção Primária à Saúde</p>
+            <p className="mt-3 text-sm text-blue-100">Secretaria Municipal de Sa�de<br />Diretoria IV de Aten��o Prim�ria � Sa�de</p>
             <h2 className="mt-5 font-bold">Sobre o Site</h2>
-            <p className="mt-2 max-w-xs text-sm leading-relaxed text-blue-100">A Central reúne ferramentas e guias de instalação para apoiar o trabalho das equipes da Atenção Primária à Saúde de Betim.</p>
+            <p className="mt-2 max-w-xs text-sm leading-relaxed text-blue-100">A Central re�ne ferramentas e guias de instala��o para apoiar o trabalho das equipes da Aten��o Prim�ria � Sa�de de Betim.</p>
           </div>
           <div>
-            <h2 className="font-bold">Links Úteis</h2>
+            <h2 className="font-bold">Links �teis</h2>
             <ul className="mt-3 grid gap-2 text-sm text-blue-100">
               {links.map(([name, url], index) => <li key={index}>{url ? <a className="hover:underline" href={url}>{name}</a> : name}</li>)}
             </ul>
           </div>
           <div>
-            <h2 className="font-bold">Suporte Técnico</h2>
+            <h2 className="font-bold">Suporte T�cnico</h2>
             <ul className="mt-3 grid gap-2 text-sm text-blue-100">
               <li><a className="contact" href="tel:+553135123371"><Phone size={15} aria-hidden="true" />3512-3371</a></li>
               <li className="contact"><Phone size={15} aria-hidden="true" />3215-xxxx</li>
@@ -197,8 +204,8 @@ export default function Dashboard() {
         </div>
         <div className="shell">
           <div className="flex flex-col gap-2 border-t border-white/20 py-4 text-xs text-blue-100 md:flex-row md:items-baseline md:justify-between md:gap-6">
-            <p>Prefeitura Municipal de Betim · Minas Gerais</p>
-            <p className="md:text-right">Sugestões? Envie um e-mail para o <a href="mailto:sms.daps.sistemasaps@betim.mg.gov.br" className="font-semibold underline underline-offset-2">Suporte Técnico</a> com detalhes.</p>
+            <p>Prefeitura Municipal de Betim � Minas Gerais</p>
+            <p className="md:text-right">Sugest�es? Envie um e-mail para o <a href="mailto:sms.daps.sistemasaps@betim.mg.gov.br" className="font-semibold underline underline-offset-2">Suporte T�cnico</a> com detalhes.</p>
           </div>
         </div>
       </footer>

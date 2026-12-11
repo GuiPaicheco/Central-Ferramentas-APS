@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="strict-origin-when-cross-origin">
+  <title>Entrar | Central de Ferramentas da APS</title>
+  <script src="https://accounts.google.com/gsi/client" defer></script>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; min-height: 100dvh; display: grid; place-items: center; padding: 1rem;
+      background: #eef3fc; color: #0f285c; font: 1rem/1.55 system-ui, sans-serif; }
+    main { width: min(100%, 29rem); background: white; padding: clamp(1.25rem, 5vw, 2.5rem);
+      border: 1px solid #dbe5f5; border-top: 5px solid #072a7e; border-radius: 1rem;
+      box-shadow: 0 12px 36px #072a7e16; }
+    h1 { font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.15; margin: .5rem 0 1rem; }
+    p { margin: 0 0 1.2rem; }
+    #status { color: #8c2020; margin-top: 1rem; margin-bottom: 0; }
+  </style>
+</head>
+<body>
+  <main>
+    <p>Prefeitura de Betim � Secretaria Municipal de Sa�de</p>
+    <h1>Central de Ferramentas da APS</h1>
+    <p>Entre com sua conta Google institucional <strong>@betim.mg.gov.br</strong>.</p>
+    <div id="google-button"></div>
+    <p id="status" role="status"></p>
+  </main>
+  <script>
+    document.addEventListener('DOMContentLoaded', async () => {
+      const status = document.querySelector('#status')
+      const button = document.querySelector('#google-button')
+      const messages = new Map([
+        ['login', 'N�o foi poss�vel entrar. Tente novamente.'],
+        ['dominio', 'Escolha uma conta institucional @betim.mg.gov.br.'],
+        ['acesso', 'Esta conta ainda n�o tem acesso ativo. Procure o Suporte T�cnico.'],
+      ])
+      status.textContent = messages.get(new URLSearchParams(location.search).get('erro')) || ''
+      try {
+        const response = await fetch('/api/access?action=config')
+        if (!response.ok) throw new Error()
+        const { clientId } = await response.json()
+        if (!clientId) throw new Error()
+        google.accounts.id.initialize({
+          client_id: clientId,
+          login_uri: location.origin + '/api/access?action=login',
+          ux_mode: 'redirect',
+          hd: 'betim.mg.gov.br',
+        })
+        google.accounts.id.renderButton(button, {
+          type: 'standard', size: 'large', text: 'signin_with',
+          width: Math.min(320, Math.floor(button.clientWidth)), locale: 'pt-BR',
+        })
+      } catch {
+        status.textContent = 'Login temporariamente indispon�vel. Tente novamente mais tarde.'
+      }
+    })
+  </script>
+</body>
+</html>
