@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 90" width="1200" height="90">
+  <defs>
+    <linearGradient id="footGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#072235" />
+      <stop offset="50%" stop-color="#0a4a4e" />
+      <stop offset="100%" stop-color="#0d5c48" />
+    </linearGradient>
+    <clipPath id="footClip">
+      <rect x="0" y="0" width="1200" height="90" rx="14" ry="14" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#footClip)">
+    <rect width="1200" height="90" fill="url(#footGrad)" />
+
+    <path d="M0,25 Q300,5 600,25 T1200,25 L1200,90 L0,90 Z" fill="#ffffff" fill-opacity="0.05">
+      <animate attributeName="d" dur="7s" repeatCount="indefinite" values="
+          M0,25 Q300,5 600,25 T1200,25 L1200,90 L0,90 Z;
+          M0,25 Q300,45 600,25 T1200,25 L1200,90 L0,90 Z;
+          M0,25 Q300,5 600,25 T1200,25 L1200,90 L0,90 Z
+        " />
+    </path>
+
+    <circle cx="425" cy="52" r="4.5" fill="#34d399">
+      <animate attributeName="opacity" values="1;0.2;1" dur="1.5s" repeatCount="indefinite" />
+    </circle>
+    <text x="440" y="56" fill="#ecfdf5" font-family="-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Arial, sans-serif" font-size="13.5" font-weight="600">
+      Diretoria IV de Atenção Primária à Saúde • Betim — dapsbetim.vercel.app
+    </text>
+  </g>
+</svg>

@@ -1,0 +1,231 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" width="1200" height="320">
+  <defs>
+    
+    <linearGradient id="heroBg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#072235">
+        <animate attributeName="stop-color" values="#072235;#093145;#072235" dur="10s" repeatCount="indefinite" />
+      </stop>
+      <stop offset="55%" stop-color="#0a4a4e">
+        <animate attributeName="stop-color" values="#0a4a4e;#0c5e5a;#0a4a4e" dur="10s" repeatCount="indefinite" />
+      </stop>
+      <stop offset="100%" stop-color="#0d5c48">
+        <animate attributeName="stop-color" values="#0d5c48;#117356;#0d5c48" dur="10s" repeatCount="indefinite" />
+      </stop>
+    </linearGradient>
+
+    
+    <linearGradient id="neonLine" x1="0%" y1="0%" x2="100%" y2="0%">
+      <stop offset="0%" stop-color="#38bdf8" stop-opacity="0" />
+      <stop offset="50%" stop-color="#34d399" stop-opacity="1" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </linearGradient>
+
+    
+    <linearGradient id="scanBeam" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#34d399" stop-opacity="0" />
+      <stop offset="50%" stop-color="#34d399" stop-opacity="0.16" />
+      <stop offset="100%" stop-color="#38bdf8" stop-opacity="0" />
+    </linearGradient>
+
+    
+    <filter id="neonGlow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="4" result="blur" />
+      <feComposite in="SourceGraphic" in2="blur" operator="over" />
+    </filter>
+
+    
+    <pattern id="techGrid" width="36" height="36" patternUnits="userSpaceOnUse">
+      <path d="M 36 0 L 0 0 0 36" fill="none" stroke="#34d399" stroke-opacity="0.08" stroke-width="1" />
+      <circle cx="0" cy="0" r="1.2" fill="#38bdf8" fill-opacity="0.22" />
+    </pattern>
+
+    <clipPath id="bannerClip">
+      <rect x="0" y="0" width="1200" height="320" rx="18" ry="18" />
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#bannerClip)">
+    
+    <rect width="1200" height="320" fill="url(#heroBg)" />
+    <rect width="1200" height="320" fill="url(#techGrid)" />
+
+    
+    <circle cx="960" cy="150" r="170" fill="#10b981" opacity="0.14">
+      <animate attributeName="r" values="165;190;165" dur="6s" repeatCount="indefinite" />
+    </circle>
+    <circle cx="180" cy="60" r="130" fill="#0284c7" opacity="0.15">
+      <animate attributeName="cx" values="180;220;180" dur="9s" repeatCount="indefinite" />
+    </circle>
+
+    
+    <g fill="none" stroke="#34d399" stroke-width="1.5" stroke-opacity="0.35">
+      <path d="M 0 275 L 240 275 L 270 245 L 540 245" />
+      <path d="M 650 45 L 820 45 L 850 75 L 1200 75" />
+      
+      <path d="M 0 275 L 240 275 L 270 245 L 540 245" stroke="#6ee7b7" stroke-width="2.5" stroke-dasharray="45 550" filter="url(#neonGlow)">
+        <animate attributeName="stroke-dashoffset" from="595" to="0" dur="3.2s" repeatCount="indefinite" />
+      </path>
+      <path d="M 650 45 L 820 45 L 850 75 L 1200 75" stroke="#38bdf8" stroke-width="2.5" stroke-dasharray="55 560" filter="url(#neonGlow)">
+        <animate attributeName="stroke-dashoffset" from="615" to="0" dur="3.8s" repeatCount="indefinite" />
+      </path>
+    </g>
+
+    
+    <rect x="0" y="-60" width="1200" height="60" fill="url(#scanBeam)">
+      <animate attributeName="y" from="-60" to="320" dur="5.5s" repeatCount="indefinite" />
+    </rect>
+
+    
+    
+    <g transform="translate(56, 38)">
+      <rect x="0" y="0" width="38" height="38" rx="8" fill="#ffffff" />
+      
+      <rect x="7" y="8" width="10" height="22" rx="2" fill="#16a34a" />
+      <rect x="21" y="8" width="10" height="22" rx="2" fill="#1d4ed8" />
+      <line x1="52" y1="4" x2="52" y2="34" stroke="#ffffff" stroke-opacity="0.3" stroke-width="1.5" />
+      <text x="66" y="17" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Arial, sans-serif" font-size="13.5" font-weight="700">
+        Diretoria IV de Atenção Primária à Saúde
+      </text>
+      <text x="66" y="33" fill="#a7f3d0" font-family="-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Arial, sans-serif" font-size="11.5" font-weight="500">
+        Secretaria Municipal de Saúde • Betim / MG
+      </text>
+    </g>
+
+    
+    <text x="56" y="138" fill="#ffffff" font-family="-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Arial, sans-serif" font-size="42" font-weight="800" letter-spacing="-0.8">
+      Central de Ferramentas
+    </text>
+    <text x="56" y="186" fill="#34d399" font-family="-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Arial, sans-serif" font-size="42" font-weight="800" letter-spacing="-0.8">
+      da APS
+    </text>
+
+    
+    <text x="56" y="220" fill="#e2e8f0" font-family="-apple-system, BlinkMacSystemFont, &#39;Segoe UI&#39;, Roboto, Arial, sans-serif" font-size="15.5">
+      Extensões do Chrome, aplicativos e sistemas para as equipes de saúde de Betim
+    </text>
+
+    
+    <g transform="translate(56, 244)">
+      
+      <rect x="0" y="0" width="196" height="32" rx="16" fill="#ffffff" />
+      <circle cx="18" cy="16" r="5" fill="#10b981">
+        <animate attributeName="opacity" values="1;0.25;1" dur="1.4s" repeatCount="indefinite" />
+      </circle>
+      <text x="31" y="21" fill="#0f172a" font-family="monospace, sans-serif" font-size="12.5" font-weight="700">
+        dapsbetim.vercel.app
+      </text>
+
+      
+      <rect x="208" y="0" width="146" height="32" rx="16" fill="#0f172a" fill-opacity="0.45" stroke="#34d399" stroke-opacity="0.45" />
+      <text x="225" y="20" fill="#a7f3d0" font-family="-apple-system, &#39;Segoe UI&#39;, sans-serif" font-size="12" font-weight="600">
+        🧩 Extensões Chrome
+      </text>
+
+      
+      <rect x="364" y="0" width="108" height="32" rx="16" fill="#0f172a" fill-opacity="0.45" stroke="#38bdf8" stroke-opacity="0.45" />
+      <text x="380" y="20" fill="#bae6fd" font-family="-apple-system, &#39;Segoe UI&#39;, sans-serif" font-size="12" font-weight="600">
+        ⚡ Aplicativos
+      </text>
+
+      
+      <rect x="482" y="0" width="104" height="32" rx="16" fill="#0f172a" fill-opacity="0.45" stroke="#34d399" stroke-opacity="0.45" />
+      <text x="498" y="20" fill="#a7f3d0" font-family="-apple-system, &#39;Segoe UI&#39;, sans-serif" font-size="12" font-weight="600">
+        🖥️ Sistemas
+      </text>
+    </g>
+
+    
+    <g transform="translate(735, 42)">
+      
+      <rect x="45" y="28" width="290" height="175" rx="14" fill="#0f293a" stroke="#38bdf8" stroke-opacity="0.55" stroke-width="2" />
+      
+      <rect x="45" y="28" width="290" height="24" rx="14" fill="#163b52" />
+      <circle cx="63" cy="40" r="4" fill="#34d399" />
+      <circle cx="76" cy="40" r="4" fill="#38bdf8" />
+      <circle cx="89" cy="40" r="4" fill="#94a3b8" />
+
+      
+      <rect x="57" y="58" width="266" height="133" rx="8" fill="#f8fafc" />
+
+      
+      <g transform="translate(74, 80)">
+        <rect x="0" y="55" width="16" height="35" rx="3" fill="#0284c7">
+          <animate attributeName="height" values="35;52;35" dur="3.2s" repeatCount="indefinite" />
+          <animate attributeName="y" values="55;38;55" dur="3.2s" repeatCount="indefinite" />
+        </rect>
+        <rect x="24" y="32" width="16" height="58" rx="3" fill="#10b981">
+          <animate attributeName="height" values="58;40;58" dur="2.8s" repeatCount="indefinite" />
+          <animate attributeName="y" values="32;50;32" dur="2.8s" repeatCount="indefinite" />
+        </rect>
+        <rect x="48" y="44" width="16" height="46" rx="3" fill="#0ea5e9">
+          <animate attributeName="height" values="46;64;46" dur="3.6s" repeatCount="indefinite" />
+          <animate attributeName="y" values="44;26;44" dur="3.6s" repeatCount="indefinite" />
+        </rect>
+        <rect x="72" y="20" width="16" height="70" rx="3" fill="#059669">
+          <animate attributeName="height" values="70;48;70" dur="3.0s" repeatCount="indefinite" />
+          <animate attributeName="y" values="20;42;20" dur="3.0s" repeatCount="indefinite" />
+        </rect>
+        
+        <polyline points="8,42 32,22 56,30 80,10" fill="none" stroke="#0284c7" stroke-width="2.5" stroke-linecap="round" />
+      </g>
+
+      
+      <g transform="translate(185, 84)">
+        <rect x="0" y="0" width="115" height="10" rx="5" fill="#cbd5e1" />
+        <rect x="0" y="20" width="90" height="8" rx="4" fill="#94a3b8" />
+        <rect x="0" y="38" width="108" height="8" rx="4" fill="#cbd5e1" />
+        <rect x="0" y="56" width="76" height="8" rx="4" fill="#34d399" />
+        <rect x="0" y="74" width="98" height="8" rx="4" fill="#cbd5e1" />
+      </g>
+
+      
+      <rect x="168" y="203" width="44" height="16" fill="#94a3b8" />
+      <rect x="142" y="219" width="96" height="7" rx="3.5" fill="#cbd5e1" />
+
+      
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0,0; 0,-7; 0,0" dur="3.5s" repeatCount="indefinite" />
+        <rect x="4" y="10" width="64" height="68" rx="14" fill="#0f293a" fill-opacity="0.92" stroke="#34d399" stroke-width="1.5" filter="url(#neonGlow)" />
+        <path d="M36 22 L52 29 V43 C52 54 45 62 36 66 C27 62 20 54 20 43 V29 Z" fill="#10b981" fill-opacity="0.25" stroke="#6ee7b7" stroke-width="2" />
+        <rect x="33.5" y="35" width="5" height="16" rx="1.5" fill="#ffffff" />
+        <rect x="28" y="40.5" width="16" height="5" rx="1.5" fill="#ffffff" />
+      </g>
+
+      
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0,0; 0,7; 0,0" dur="4s" repeatCount="indefinite" />
+        <rect x="308" y="8" width="66" height="66" rx="14" fill="#ecfdf5" stroke="#34d399" stroke-width="2" />
+        <rect x="323" y="23" width="15" height="15" rx="3" fill="none" stroke="#059669" stroke-width="2.2" />
+        <rect x="344" y="23" width="15" height="15" rx="3" fill="#10b981" fill-opacity="0.3" stroke="#059669" stroke-width="2.2" />
+        <rect x="323" y="44" width="15" height="15" rx="3" fill="none" stroke="#059669" stroke-width="2.2" />
+        <rect x="344" y="44" width="15" height="15" rx="3" fill="none" stroke="#059669" stroke-width="2.2" />
+      </g>
+
+      
+      <g>
+        <animateTransform attributeName="transform" type="translate" values="0,0; 5,-4; 0,0" dur="4.2s" repeatCount="indefinite" />
+        <rect x="10" y="152" width="118" height="68" rx="12" fill="#ffffff" stroke="#38bdf8" stroke-width="1.8" />
+        <rect x="10" y="152" width="118" height="16" rx="12" fill="#e0f2fe" />
+        <circle cx="22" cy="160" r="2.5" fill="#0284c7" />
+        <circle cx="30" cy="160" r="2.5" fill="#10b981" />
+        <circle cx="38" cy="160" r="2.5" fill="#64748b" />
+        <rect x="22" y="178" width="26" height="26" rx="6" fill="#dbeafe" stroke="#2563eb" stroke-width="1.5" />
+        <rect x="58" y="180" width="54" height="7" rx="3.5" fill="#94a3b8" />
+        <rect x="58" y="193" width="38" height="7" rx="3.5" fill="#34d399" />
+      </g>
+
+      
+      <g transform="translate(342, 185)">
+        <circle cx="0" cy="0" r="28" fill="#0f293a" stroke="#38bdf8" stroke-opacity="0.6" stroke-width="1.5" />
+        <g>
+          <animateTransform attributeName="transform" type="rotate" from="0 0 0" to="360 0 0" dur="12s" repeatCount="indefinite" />
+          <circle cx="0" cy="0" r="13" fill="none" stroke="#6ee7b7" stroke-width="5" stroke-dasharray="6 4.2" />
+          <circle cx="0" cy="0" r="6" fill="#0f293a" stroke="#38bdf8" stroke-width="2" />
+        </g>
+      </g>
+    </g>
+
+    
+    <rect x="0" y="316" width="1200" height="4" fill="url(#neonLine)" />
+  </g>
+</svg>
