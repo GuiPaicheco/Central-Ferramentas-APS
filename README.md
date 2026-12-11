@@ -48,9 +48,9 @@ caminho ou vincule seus arquivos de build ao mesmo perfil no middleware.
    mostrado em **Connect**. No pooler, o usuário é `central_aps_app.<project-ref>`.
    Use essa conexão na Vercel com TLS e sem instruções preparadas.
 2. No Google Cloud, configure um cliente OAuth do tipo **Aplicativo da Web**.
-   Adicione a origem do site e a URI exata de redirecionamento, por exemplo
-   `https://dapsbetim.vercel.app/api/access?action=login`. Configure também a
-   origem e a URI de homologação caso vá testar nesse ambiente.
+   Adicione a origem exata de cada site habilitado em Origens JavaScript
+   autorizadas. O botão usa uma janela do Google e envia a credencial ao
+   próprio site. Esse fluxo não exige URI de redirecionamento cadastrada.
 3. Nas variáveis da Vercel, configure `GOOGLE_CLIENT_ID`,
    `CENTRAL_DATABASE_URL` (conexão do usuário dedicado) e
    `CENTRAL_SESSION_SECRET` (valor aleatório com pelo menos 32 bytes).

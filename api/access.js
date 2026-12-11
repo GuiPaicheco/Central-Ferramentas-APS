@@ -2,7 +2,7 @@ import { OAuth2Client } from 'google-auth-library'
 import { tools } from '../src/tools.js'
 import {
   administrator, authorize, canOpen, currentUser, domain,
-  isInstitutional, listAccessAccounts, normalizeEmail, readCookie, saveAccessAccount, sessionHeader,
+  isInstitutional, listAccessAccounts, normalizeEmail, saveAccessAccount, sessionHeader,
 } from '../server/access.js'
 
 const google = new OAuth2Client()
@@ -14,10 +14,15 @@ const redirect = (location, cookie) => new Response(null, {
 })
 
 async function signIn(request) {
-  const form = await request.formData()
-  const csrf = readCookie(request, 'g_csrf_token')
-  if (!csrf || csrf !== form.get('g_csrf_token')) return redirect('/login.html?erro=login')
-  const credential = form.get('credential')
+  if (request.headers.get('content-type')?.split(';')[0] !== 'application/json') {
+    return json({ error: 'Formato inválido.' }, 415)
+  }
+  let credential
+  try {
+    credential = (await request.json())?.credential
+  } catch {
+    return redirect('/login.html?erro=login')
+  }
   const audience = process.env.GOOGLE_CLIENT_ID
   if (typeof credential !== 'string' || !audience) return redirect('/login.html?erro=login')
 
@@ -43,11 +48,10 @@ async function handle(request) {
   if (request.method === 'GET' && action === 'config') {
     return json({ clientId: process.env.GOOGLE_CLIENT_ID || '' })
   }
-  if (request.method === 'POST' && action === 'login') return signIn(request)
-
   if (request.method !== 'GET' && request.headers.get('origin') !== url.origin) {
     return json({ error: 'Origem inválida.' }, 403)
   }
+  if (request.method === 'POST' && action === 'login') return signIn(request)
   if (request.method === 'POST' && action === 'logout') return redirect('/login.html', sessionHeader())
 
   const user = await currentUser(request)

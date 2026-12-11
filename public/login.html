@@ -43,8 +43,20 @@
         if (!clientId) throw new Error()
         google.accounts.id.initialize({
           client_id: clientId,
-          login_uri: location.origin + '/api/access?action=login',
-          ux_mode: 'redirect',
+          ux_mode: 'popup',
+          callback: async ({ credential }) => {
+            try {
+              const result = await fetch('/api/access?action=login', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ credential }),
+              })
+              if (!result.ok || !result.redirected) throw new Error()
+              location.replace(result.url)
+            } catch {
+              status.textContent = messages.get('login')
+            }
+          },
           hd: 'betim.mg.gov.br',
         })
         google.accounts.id.renderButton(button, {
