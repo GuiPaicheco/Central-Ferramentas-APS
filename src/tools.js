@@ -14,6 +14,12 @@ export const tools = Array.from({ length: 15 }, (_, index) => index === 1 ? {
     { label: 'Produção', url: 'http://tecnologia/sgf' },
     { label: 'Homologação', url: 'https://sgfsbetim.vercel.app/' },
   ],
+} : index === 2 ? {
+  id: index + 1,
+  name: 'Importador de Estoque de Vacinas',
+  description: 'Importe o estoque inicial de imunobiológicos no SIGSS a partir da planilha da Rede de Frio de Betim e exporte a auditoria por lote.',
+  category: INTERNAL_SYSTEM,
+  url: '/ferramentas/estoque-vacinas/',
 } : ({
   id: index + 1,
   name: index === 0 ? 'Planilha - Painel' : `Ferramenta ${String(index + 1).padStart(2, '0')}`,

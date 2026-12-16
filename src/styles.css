@@ -25,7 +25,7 @@
 
 @layer components {
   .shell {
-    @apply mx-auto w-full max-w-7xl px-4 sm: px-6 lg:px-10;
+    @apply mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-10;
   }
 
   .hero {
@@ -34,7 +34,7 @@
   }
 
   .filter {
-    @apply min-h-11 cursor-pointer rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover: border-blue-400;
+    @apply min-h-11 cursor-pointer rounded-lg border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:border-blue-400;
   }
 
   .filter[aria-pressed="true"] {
@@ -46,7 +46,7 @@
 
 @layer components {
   .brand-logo {
-    @apply h-10 w-24 shrink-0 object-contain sm: h-12 sm:w-28;
+    @apply h-10 w-24 shrink-0 object-contain sm:h-12 sm:w-28;
   }
 
   .icon-tile {
@@ -70,7 +70,7 @@
   }
 
   .contact {
-    @apply inline-flex items-center gap-2 hover: underline;
+    @apply inline-flex items-center gap-2 hover:underline;
   }
 
   .contact svg {
