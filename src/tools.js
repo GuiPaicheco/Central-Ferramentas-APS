@@ -29,17 +29,18 @@ export const tools = [
     url: '/ferramentas/estoque-vacinas/',
   },
 
+  {
+    id: 4,
+    name: 'Planilha - CEP',
+    description: 'Consulte os CEPs de uma planilha ou lista e copie o tipo e o nome do logradouro para o Excel.',
+    category: INTERNAL_SYSTEM,
+    url: '/ferramentas/04/',
+  },
+
   /*
   Quando uma ferramenta estiver pronta, mova seu cadastro para cima deste bloco.
   Preserve o ID e preencha o nome, a descrição, a categoria e o endereço de acesso.
 
-  {
-    id: 4,
-    name: 'Ferramenta 04',
-    description: 'Vou colocar uma ferramenta aqui',
-    category: 'Extensão do Chrome',
-    url: null,
-  },
   {
     id: 5,
     name: 'Ferramenta 05',
